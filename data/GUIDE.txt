@@ -1,7 +1,7 @@
 Family Sharing guide
 
 What it is
-Family Sharing keeps folders that you share with other Sona people. It works on Sona and on Windows. People can only join with an invite code, and there are no public links.
+Family Sharing keeps folders that you share with other Sona people. It works on Sona and on Windows. People can only join with an invitation, and there are no public links.
 
 The Family Sharing folder
 On your computer there is a folder called Family Sharing, in your home folder. Inside it is a folder for each shared folder. Anything you put in one of them, change or delete is the same on the server a few seconds later, and then on the computers of everybody in that folder. My Files is only for you, until you share it.
@@ -15,11 +15,17 @@ Status: what Family Sharing is doing.
 The Applications key, or Shift F10, opens a menu for the line you are on.
 
 Sharing a folder
-Choose the folder, then press Control Shift S. Choose the person, and whether they can change files or only look. They get an invitation, and nothing comes to their computer until they say yes.
-Press Control P to hear who is in a folder, to change what somebody may do, or to take somebody out.
+Choose the folder, then press Control Shift S. To share by email, leave the first choice on Somebody by email, and type the email address. Or choose somebody who is on Family Sharing already. Then choose whether they can change files or only look.
+The person gets an email with a link. The page behind the link asks whether they accept or say no. Somebody new makes an account on the same page. Nothing is shared until they accept. The link works once, within 14 days.
+If the server has an email account, it sends the email by itself. If not, your own mail program opens with the email ready, and you press Send.
+Press Control P to hear who is in a folder and who has not answered, to change what somebody may do, to take somebody out, or to take back an invitation.
 
-Inviting somebody to Family Sharing
-An administrator presses Control I and gets an address and a code to send to the person. The code works once, within 14 days. The first person on a server is its administrator, and can make others administrators too.
+Inviting somebody without a folder
+An administrator presses Control I and types an email address. The first person on a server is its administrator, and can make others administrators too.
+
+Email settings
+An administrator finds Email settings of the server in the Account menu. There you can also choose whether everybody, or only administrators, may bring in new people.
+In the Account menu, My email address ties your address to your account. Then you can accept invitations from the email with one press.
 
 Nothing gets lost
 Deleted files can be brought back for 30 days: press Control D in the folder.
@@ -42,7 +48,7 @@ Control H: earlier versions
 F2: rename
 Delete: delete
 Control E: open the Family Sharing folder on this computer
-Control I: invite somebody to Family Sharing
+Control I: invite somebody to Family Sharing by email
 Control T: what needs my attention
 F5: look for changes now
 F1: this guide

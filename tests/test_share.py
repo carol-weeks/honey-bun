@@ -4,10 +4,14 @@ server on this computer only, and private folders.
 
 Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 """
+import email
+import email.policy
 import hashlib
 import http.client
 import os
+import re
 import shutil
+import socket
 import stat
 import sys
 import tempfile
@@ -95,7 +99,8 @@ class ServerTests(Base):
     def test_every_address_needs_signing_in(self):
         self.assertEqual({p.pattern for _, p, _, signed_in in server.ROUTES
                           if not signed_in},
-                         {"/api/hello", "/api/join", "/api/sign-in"})
+                         {"/api/hello", "/api/join", "/api/sign-in",
+                          "/i/" + server.LINK, "/e/" + server.LINK})
 
     def test_sign_in(self):
         c = api.Client(self.address)
@@ -303,6 +308,219 @@ class ServerTests(Base):
         raw += open(wal, "rb").read() if os.path.exists(wal) else b""
         self.assertNotIn(self.carol.token.encode(), raw)
         self.assertNotIn(PASSWORD.encode(), raw)
+
+
+class PostOffice:
+    """A pretend mail server that keeps the letters."""
+
+    def __init__(self):
+        self.letters, self.broken = [], False
+        self.sock = socket.create_server(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        while True:
+            try:
+                c, _ = self.sock.accept()
+            except OSError:
+                return
+            with c, c.makefile("rwb") as f:
+                def say(words):
+                    f.write(words + b"\r\n")
+                    f.flush()
+                say(b"220 hello")
+                while line := f.readline():
+                    word = line[:4].upper()
+                    if word == b"DATA":
+                        say(b"354 go")
+                        raw = b""
+                        while (line := f.readline()) != b".\r\n":
+                            raw += line
+                        self.letters.append(email.message_from_bytes(
+                            raw, policy=email.policy.default))
+                        say(b"250 ok")
+                    elif word == b"QUIT":
+                        say(b"221 bye")
+                        break
+                    else:
+                        say(b"550 no" if self.broken and word == b"RCPT" else b"250 ok")
+
+
+class MailTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.post = PostOffice()
+        self.addCleanup(self.post.sock.close)
+
+    def connect_mail(self, **more):
+        self.carol.post("/api/admin/settings", **{
+            "host": "127.0.0.1", "port": self.post.port, "user": "", "password": "",
+            "sender": "share@example.org", "public": self.address,
+            "members_invite": True, **more})
+        self.post.letters.clear()
+
+    def link(self):
+        words = self.post.letters[-1].get_body(("plain",)).get_content()
+        return re.search(r"http\S+/[ie]/\S+", words)[0]
+
+    def web(self, link, **form):
+        """(status, page), as a browser would."""
+        u = api.urlsplit(link)
+        conn = http.client.HTTPConnection(u.hostname, u.port, timeout=20)
+        if form:
+            conn.request("POST", u.path, api.urlencode(form), {
+                "Content-Type": "application/x-www-form-urlencoded"})
+        else:
+            conn.request("GET", u.path)
+        r = conn.getresponse()
+        out = r.status, r.read().decode()
+        self.assertIn("frame-ancestors 'none'", r.headers["Content-Security-Policy"])
+        conn.close()
+        return out
+
+    def folder(self, client=None):
+        return (client or self.carol).post("/api/folders", name="Fotos & more")["id"]
+
+    def invite(self, fid, to, role="edit", client=None):
+        return (client or self.carol).post("/api/email-invites", email=to, folder=fid,
+                                           role=role)
+
+    def test_somebody_new_accepts_from_the_email(self):
+        self.connect_mail()
+        fid = self.folder(self.josh)
+        self.assertEqual(self.invite(fid, "Eve@Example.org", "view", self.josh)["sent"],
+                         True)
+        letter = self.post.letters[-1]
+        self.assertEqual(letter["To"], "eve@example.org")
+        self.assertEqual(letter["Subject"],
+                         "Josh wants to share the folder Fotos & more with you")
+        self.assertIn(self.link(), letter.get_body(("html",)).get_content())
+        for _ in range(3):              # a mail program looks at the link by itself
+            status, page = self.web(self.link())
+            self.assertEqual(status, 200)
+        self.assertIn("Fotos &amp; more", page)
+        self.assertEqual(len(self.carol.get("/api/people")["people"]), 3)
+        form = dict(do="join", name="Eve", username="eve", password=PASSWORD)
+        status, page = self.web(self.link(), **form, again="something else")
+        self.assertEqual(status, 400)
+        self.assertIn("not the same", page)
+        status, page = self.web(self.link(), **form, again=PASSWORD)
+        self.assertEqual(status, 200, page)
+        self.assertIn("You accepted", page)
+        eve = api.Client(self.address)
+        eve.token = eve.post("/api/sign-in", username="eve", password=PASSWORD)["token"]
+        f = [f for f in eve.get("/api/folders")["folders"] if f["id"] == fid][0]
+        self.assertEqual(f["role"], "view")
+        self.assertEqual(eve.get("/api/me")["email"], "eve@example.org")
+        self.assertEqual(self.web(self.link())[0], 404)          # only once
+        # Next time one press is enough, because the address is known.
+        other = self.folder()
+        self.invite(other, "eve@example.org")
+        self.assertIn("Accept as Eve", self.web(self.link())[1])
+        self.assertEqual(self.web(self.link(), do="accept")[0], 200)
+        self.assertEqual(self.files(eve, other), {})
+        self.refused(409, self.invite, other, "eve@example.org")
+
+    def test_somebody_with_an_account(self):
+        self.connect_mail()
+        fid = self.folder()
+        self.invite(fid, "j@example.org")
+        self.assertEqual(self.web(self.link(), do="accept")[0], 400)
+        self.assertEqual(self.web(self.link(), do="sign-in", username="josh",
+                                  password="wrong one here")[0], 403)
+        self.refused(404, self.josh.get, f"/api/folders/{fid}/files")
+        self.assertEqual(self.web(self.link(), do="sign-in", username="josh",
+                                  password=PASSWORD)[0], 200)
+        self.assertEqual(self.files(self.josh, fid), {})
+
+    def test_no_and_taking_back(self):
+        self.connect_mail()
+        fid = self.folder()
+        self.invite(fid, "a@example.org")
+        first = self.link()
+        self.assertEqual(self.carol.get("/api/folders")["folders"][0]["emails"],
+                         [{"email": "a@example.org", "role": "edit"}])
+        self.invite(fid, "a@example.org", "view")
+        self.assertEqual(self.web(first)[0], 404)        # the newer one counts
+        self.assertEqual(self.web(self.link(), do="no")[0], 200)
+        self.assertEqual(self.web(self.link())[0], 404)
+        self.invite(fid, "a@example.org")
+        self.refused(404, self.josh.post, f"/api/folders/{fid}/cancel-email",
+                     email="a@example.org")
+        self.carol.post(f"/api/folders/{fid}/cancel-email", email="a@example.org")
+        self.assertEqual(self.web(self.link())[0], 404)
+        self.invite(fid, "a@example.org")
+        self.carol.delete(f"/api/folders/{fid}")
+        self.assertEqual(self.web(self.link())[0], 404)
+
+    def test_from_your_own_mail_program(self):
+        """No mail server: the code goes to the app. It proves nothing about
+        who owns the address, so it never ties the address to an account."""
+        fid = self.folder(self.josh)
+        code = self.invite(fid, "carol@example.org", client=self.josh)
+        self.assertFalse(code["sent"])
+        eve = self.join("eve", "Eve", code["code"])
+        self.assertEqual(self.files(eve, fid), {})
+        self.assertEqual(eve.get("/api/me")["email"], "")
+
+    def test_who_may_invite(self):
+        fid = self.shared()
+        self.refused(403, self.invite, fid, "x@example.org", client=self.josh)
+        self.refused(404, self.invite, fid, "x@example.org", client=self.dana)
+        self.refused(403, self.josh.post, "/api/email-invites", email="x@example.org")
+        for path in ("get", "post"):
+            self.refused(403, getattr(self.josh, path), "/api/admin/settings")
+        self.connect_mail(members_invite=False)
+        mine = self.folder(self.josh)
+        self.invite(mine, "x@example.org", client=self.josh)
+        self.assertNotIn("make my account", self.web(self.link())[1])
+        self.assertEqual(self.web(self.link(), do="join", name="X", username="xxx",
+                                  password=PASSWORD, again=PASSWORD)[0], 403)
+        self.assertEqual(self.web(self.link(), do="sign-in", username="dana",
+                                  password=PASSWORD)[0], 200)
+
+    def test_bad_addresses_and_mail_trouble(self):
+        self.connect_mail()
+        fid = self.folder()
+        for bad in ("", "x", "a@b", "a@example.org\nBcc: b@example.org", "a b@example.org",
+                    "a@example.org,b@example.org"):
+            self.refused(400, self.invite, fid, bad)
+        self.post.broken = True
+        self.refused(502, self.invite, fid, "a@example.org")
+        self.assertEqual(self.carol.get("/api/folders")["folders"][0]["emails"], [])
+        self.post.broken = False
+        for _ in range(40):
+            try:
+                self.invite(fid, "a@example.org")
+            except api.Refused as e:
+                self.assertEqual(e.status, 429)
+                break
+        else:
+            self.fail("There is no end to the letters")
+
+    def test_my_address_and_sharing_in_the_app(self):
+        self.refused(409, self.josh.post, "/api/me/email", email="j@example.org")
+        self.connect_mail()
+        self.josh.post("/api/me/email", email="j@example.org")
+        self.web(self.link())
+        self.assertEqual(self.josh.get("/api/me")["email"], "")
+        self.assertEqual(self.web(self.link(), ok="1")[0], 200)
+        self.assertEqual(self.josh.get("/api/me")["email"], "j@example.org")
+        fid = self.folder()
+        self.assertTrue(self.carol.post(f"/api/folders/{fid}/share", username="josh",
+                                        role="edit")["sent"])
+        self.assertEqual(self.web(self.link(), do="accept")[0], 200)
+        self.assertEqual(self.files(self.josh, fid), {})
+        self.assertEqual(self.josh.get("/api/folders")["invitations"], [])
+
+    def test_the_mail_password_stays_on_the_server(self):
+        self.connect_mail()
+        data = self.store.settings()
+        self.store.save_settings(dict(data, password="secret!"))
+        self.assertIs(self.carol.get("/api/admin/settings")["password"], True)
+        path = os.path.join(self.store.folder, "settings.json")
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
 
 
 class AddressTests(unittest.TestCase):

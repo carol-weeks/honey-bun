@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+from urllib.parse import quote, urlencode
 
 from . import api
 
@@ -136,6 +137,17 @@ def open_path(path):
         os.startfile(path)
     elif not run_quietly(["xdg-open", path]):
         raise OSError("There is no program to open it with")
+
+
+def write_email(to, subject, words):
+    """Opens a new email in the person's mail program. They press Send."""
+    if WINDOWS:
+        os.startfile(f"mailto:{quote(to)}?" + urlencode(
+            {"subject": subject, "body": words.replace("\n", "\r\n")},
+            quote_via=quote))
+        return True
+    return run_quietly(["xdg-email", "--utf8", "--subject", subject, "--body", words,
+                        to])
 
 
 def is_program(name):

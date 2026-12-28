@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 logs=$(mktemp -d) || exit 1
 groups=("$@")
-[ $# -gt 0 ] || groups=(ServerTests AddressTests SyncTests)
+[ $# -gt 0 ] || groups=(ServerTests MailTests AddressTests SyncTests)
 names=$(python3 - "${groups[@]}" <<'P'
 import sys, unittest
 sys.path.insert(0, "tests")

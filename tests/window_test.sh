@@ -9,7 +9,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 w=$(mktemp -d /tmp/ssw.XXXX); chmod 700 "$w"
 mkdir -m700 "$w/run" "$w/home" "$w/bin"
-for n in spd-say pw-play xdg-open; do
+for n in spd-say pw-play xdg-open xdg-email; do
   printf '#!/bin/sh\necho "%s $*" >> %s/log\n' $n "$w" > "$w/bin/$n"; chmod +x "$w/bin/$n"
 done
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRESS
@@ -17,7 +17,7 @@ export HOME="$w/home" XDG_RUNTIME_DIR="$w/run"
 export XDG_CONFIG_HOME="$HOME/c" XDG_DATA_HOME="$HOME/d" XDG_CACHE_HOME="$HOME/k" XDG_STATE_HOME="$HOME/s"
 export PATH="$w/bin:$PATH" PULSE_SERVER=unix:/nonexistent W="$w"
 export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$w/run/none"
-for n in spd-say pw-play xdg-open; do
+for n in spd-say pw-play xdg-open xdg-email; do
   [ "$(command -v $n)" = "$w/bin/$n" ] || { echo "The stand-in for $n is not first"; exit 1; }
 done
 case "$XDG_RUNTIME_DIR$HOME" in /tmp/*) ;; *) echo "not private"; exit 1;; esac

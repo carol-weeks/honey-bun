@@ -16,7 +16,7 @@ from datetime import datetime
 
 import wx
 
-from . import VERSION, api, names, sync, system
+from . import VERSION, api, mail, names, sync, system
 
 ROLES = {"owner": "the owner", "edit": "can look and change",
          "view": "can only look"}
@@ -262,8 +262,10 @@ class Window(wx.Frame):
                             self.quit)]),
                 ("&Sharing", self.sharing_items),
                 ("&Account", [
-                    ("&Invite somebody to Family Sharing\tCtrl+I", self.invite),
-                    ("&People on Family Sharing", self.people_all), None,
+                    ("&Invite somebody to Family Sharing by email\tCtrl+I", self.invite),
+                    ("&People on Family Sharing", self.people_all),
+                    ("Email se&ttings of the server", self.email_settings), None,
+                    ("My &email address", self.my_email),
                     ("My &space", self.my_space),
                     ("&Change my password", self.change_password),
                     ("Sign &out", self.sign_out),
@@ -435,7 +437,7 @@ class Window(wx.Frame):
 
     def welcome(self):
         v = Form(self, "Welcome to Family Sharing", [("choice", "&What would you like to do", [
-            "Sign in", "Join with an invite code",
+            "Sign in", "Join with an invitation",
             "Set up Family Sharing on this computer, to keep the files here"], 0)]).ask()
         if not v:
             self.status.SetValue("You are not signed in. To sign in, press F5.")
@@ -480,14 +482,21 @@ class Window(wx.Frame):
     def ask_join(self, start=None):
         start = start or {}
         v = Form(self, "Join Family Sharing", [
-            ("address", "Address of the &server", "text", start.get("address", "")),
-            ("code", "&Invite code", "text", start.get("code", "")),
+            ("link", "The &link from the email", "text", start.get("link", "")),
             *self.account_fields(start)],
-            "Family Sharing is only for people with an invitation. The person who invited "
-            "you has the address and the code.", "Join", self.check_account).ask()
+            "Family Sharing is only for people with an invitation. Copy the link from the "
+            "email into the first box. If you already accepted on the web page, choose "
+            "Cancel, and then Sign in.", "Join", self.check_account).ask()
         if not v:
             return self.welcome()
-        self.do(lambda: self.join(v["address"], v["code"], v), self.new_client,
+
+        def work():
+            address, slash, code = v["link"].strip().rpartition("/i/")
+            if not slash:
+                raise ValueError("That is not the link of an invitation. It has a slash, "
+                                 "an i and a slash before the code.")
+            return self.join(address, code, v)
+        self.do(work, self.new_client,
                 "Joining.", lambda: self.ask_join(v))
 
     @staticmethod
@@ -657,6 +666,9 @@ class Window(wx.Frame):
             others = [p["name"] + ("" if p["joined"] else ", who has not answered yet")
                       for p in f["people"] if p["username"] != self.settings.get(
                           "username")]
+            others += [f"{e['email']}, who has not answered yet"
+                       for e in f.get("emails", []) if e["email"] and not any(
+                           not p["joined"] for p in f["people"])]
             if f["yours"]:
                 who = "shared with " + and_list(others) if others else \
                     "only you can see it"
@@ -1023,31 +1035,79 @@ class Window(wx.Frame):
             return
         client, inside = self.client, {p["username"] for p in f["people"]}
 
+        def check(v):
+            if v["who"]:
+                return None
+            try:
+                mail.tidy(v["email"])
+            except ValueError:
+                return "Please type the person's email address, or choose somebody."
+            return None
+
         def then(data):
             others = [p for p in data["people"] if p["username"] not in inside]
-            if not others:
-                more = ("You can invite somebody with Control I." if
-                        self.me.get("admin") else "The person who runs Family Sharing can "
-                        "invite more people.")
-                return self.message("Everybody on Family Sharing is in this folder "
-                                    f"already. {more}")
             v = Form(self, "Share " + f["name"], [
-                ("who", "Share &with", [f"{p['name']}, user name {p['username']}"
-                                        for p in others], 0),
-                ("role", "What they &may do", ROLE_CHOICES, 0)], ok="Share").ask()
-            if v:
-                p = others[v["who"]]
-                self.change(lambda: client.post(
-                    f"/api/folders/{f['id']}/share", username=p["username"],
-                    role=("edit", "view")[v["role"]]),
-                    f"{p['name']} is invited to {f['name']}.")
+                ("who", "Share &with", ["Somebody by email"] + [
+                    f"{p['name']}, user name {p['username']}" for p in others], 0),
+                ("email", "&Email address, when you share by email", "text", ""),
+                ("role", "What they &may do", ROLE_CHOICES, 0)], ok="Share",
+                check=check).ask()
+            if not v:
+                return
+            role = ("edit", "view")[v["role"]]
+            if not v["who"]:
+                return self.invite_by_email(v["email"], f, role)
+            p = others[v["who"] - 1]
+            self.change(lambda: client.post(
+                f"/api/folders/{f['id']}/share", username=p["username"], role=role),
+                f"{p['name']} is invited to {f['name']}.")
         self.do(lambda: client.get("/api/people"), then)
+
+    def reachable(self):
+        """The server's address for other people, and a warning if it is only
+        good at home."""
+        address = self.settings["address"]
+        if "localhost" not in address and "127.0.0.1" not in address:
+            home = address.startswith("http:")
+            return address, ("The link works only inside your home network, because the "
+                             "server is not on the internet." if home else "")
+        address = f"http://{system.home_address()}:{system.SERVER_PORT}"
+        if self.settings.get("home_server") == "everywhere":
+            return address, ("The link works only inside your home network, because the "
+                             "server is not on the internet.")
+        return address, ("The link does not work on other computers yet, because the "
+                         "server lets in only this computer. You can change that in the "
+                         "Tools menu, The Family Sharing server on this computer.")
+
+    def invite_by_email(self, to, f=None, role=None):
+        client, more = self.client, {}
+        to = mail.tidy(to)
+        if f:
+            more = {"folder": f["id"], "role": role}
+
+        def then(data):
+            self.look_now(quiet=True)
+            if data["sent"]:
+                return self.tell(f"The invitation is sent to {to}.", "done")
+            address, warning = self.reachable()
+            subject, words, _ = mail.invitation(
+                self.settings.get("name", "Somebody"), f and f["name"], role, address,
+                data["code"], data["days"])
+            opened = system.write_email(to, subject, words)
+            self.message((f"The invitation to {to} is ready in your mail program. Press "
+                          "Send there." if opened else "No mail program could be opened. "
+                          f"Please send this to {to} yourself:\n\n{words}")
+                         + ("\n\n" + warning if warning else ""), "Invitation")
+        self.do(lambda: client.post("/api/email-invites", email=to, **more), then,
+                f"Inviting {to}.")
 
     def people_here(self):
         f, client = self.chosen_folder(), self.client
         if not f:
             return
-        people = f["people"]
+        waiting = [dict(e, name=e["email"], joined=False)
+                   for e in f.get("emails", []) if e["email"]]
+        people = f["people"] + waiting
 
         def other(i):
             if people[i]["role"] == "owner":
@@ -1057,6 +1117,9 @@ class Window(wx.Frame):
 
         def role(i):
             p = other(i)
+            if p and "email" in p:
+                return self.message("This person has not answered the email yet. To "
+                                    "change what they may do, invite them again.")
             v = p and Form(self, p["name"], [("role", "What they &may do", ROLE_CHOICES,
                                               int(p["role"] == "view"))]).ask()
             if v:
@@ -1067,6 +1130,13 @@ class Window(wx.Frame):
 
         def out(i):
             p = other(i)
+            if p and "email" in p:
+                if self.sure(f"Take back the invitation to {p['email']}?",
+                             "Take it back"):
+                    self.change(lambda: client.post(
+                        f"/api/folders/{f['id']}/cancel-email", email=p["email"]),
+                        "The invitation is taken back.")
+                return
             if p and self.sure(f"Take {p['name']} out of {f['name']}? They keep the "
                                "files that are on their computer already.", "Take out"):
                 self.change(lambda: client.post(
@@ -1074,7 +1144,8 @@ class Window(wx.Frame):
                     f"{p['name']} is not in {f['name']} any more.")
         ListWindow(self, "People in " + f["name"], "&People", [
             f"{p['name']}, {ROLES[p['role']]}"
-            + ("" if p["joined"] else ", has not answered yet") for p in people],
+            + ("" if p["joined"] else ", invited by email, has not answered yet"
+               if "email" in p else ", has not answered yet") for p in people],
             [("&Change what they may do", role), ("&Take out", out)]
             if f["role"] == "owner" else []).show()
 
@@ -1146,33 +1217,66 @@ class Window(wx.Frame):
 
     # ---------- account ----------
     def invite(self):
+        if not self.client:
+            return
+        if not self.me.get("admin"):
+            return self.message("Only an administrator can invite somebody without a "
+                                "folder. You can share one of your folders by email with "
+                                "Control Shift S.")
+
+        def check(v):
+            try:
+                mail.tidy(v["email"])
+            except ValueError as e:
+                return str(e)
+            return None
+        v = Form(self, "Invite somebody to Family Sharing", [
+            ("email", "&Email address", "text", "")],
+            "They get an email with a link to accept.", "Invite", check).ask()
+        if v:
+            self.invite_by_email(v["email"])
+
+    def my_email(self):
+        client = self.client
+        v = client and Form(self, "My email address", [
+            ("email", "&Email address", "text", self.me.get("email", ""))],
+            "Invitations to this address go to your account, and you can accept them from "
+            "the email with one press. You get an email first, to check the address.",
+            ).ask()
+        if v:
+            self.do(lambda: client.post("/api/me/email", email=v["email"]),
+                    lambda _: self.tell("Please open the link in the email that was sent "
+                                        "to you.", "done"))
+
+    def email_settings(self):
         client = self.client
         if not client:
             return
 
-        def then(data):
-            address = self.settings["address"]
-            note = ""
-            if "localhost" in address or "127.0.0.1" in address:
-                everywhere = self.settings.get("home_server") == "everywhere"
-                address = f"http://{system.home_address()}:{system.SERVER_PORT}"
-                note = ("\n\nThis address works only in your home network."
-                        if everywhere else
-                        "\n\nRight now only this computer can connect. To let in other "
-                        "computers in your home, go to the Tools menu, The Family Sharing "
-                        "server on this computer.")
-            words = (f"You are invited to Family Sharing.\nAddress of the server: {address}\n"
-                     f"Invite code: {data['code']}\nThe code works once, within "
-                     f"{data['days']} days.")
-            with wx.MessageDialog(self, words + note, "Invitation",
-                                  wx.YES_NO) as d:
-                d.SetYesNoLabels("&Copy the invitation", "C&lose")
-                if d.ShowModal() == wx.ID_YES and wx.TheClipboard.Open():
-                    wx.TheClipboard.SetData(wx.TextDataObject(words))
-                    wx.TheClipboard.Flush()
-                    wx.TheClipboard.Close()
-                    self.tell("Copied. You can paste it into a message.")
-        self.do(lambda: client.post("/api/invites"), then)
+        def then(s):
+            v = Form(self, "Email settings of the server", [
+                ("host", "&Mail server, such as smtp.gmail.com", "text",
+                 s.get("host", "")),
+                ("port", "P&ort", "text", str(s.get("port", 587))),
+                ("user", "&User name of the email account", "text", s.get("user", "")),
+                ("password", "&Password of the email account", "password", ""),
+                ("sender", "&Email address the invitations come from", "text",
+                 s.get("sender", "")),
+                ("public", "&Address of Family Sharing, for the links", "text",
+                 s.get("public") or self.reachable()[0]),
+                ("members_invite", "Everybody may &bring in new people by sharing a "
+                 "folder", "check", s.get("members_invite", True))],
+                "With these, the server sends invitations by itself. Gmail needs an app "
+                "password, not your usual one. Leave the mail server empty to send "
+                "invitations from your own mail program. Leave the password empty to keep "
+                "the one from before. A test email is sent first.", "Save").ask()
+            if v:
+                self.do(lambda: client.post("/api/admin/settings", **v),
+                        lambda _: self.tell(
+                            "Saved. The test email was sent." if v["host"] else "Saved. "
+                            "Invitations open in your own mail program.", "done"),
+                        "Testing the email settings.")
+        self.do(lambda: client.get("/api/admin/settings"), then)
 
     def people_all(self):
         client = self.client

@@ -4,7 +4,7 @@
 let py = pkgs.python3.withPackages (p: [ p.wxpython p.pygobject3 ]);
 in pkgs.stdenv.mkDerivation {
   pname = "family-sharing";
-  version = "1.0.0";
+  version = "1.1.0";
   src = pkgs.lib.fileset.toSource {
     root = ./.;
     fileset = pkgs.lib.fileset.unions [ ./family_sharing ./data ./tests ./LICENSE ./README.md ];

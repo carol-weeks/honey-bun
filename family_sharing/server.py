@@ -20,6 +20,7 @@ import re
 import secrets
 import shutil
 import signal
+import smtplib
 import sqlite3
 import sys
 import threading
@@ -28,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-from family_sharing import VERSION, names  # noqa: E402
+from family_sharing import VERSION, api, mail, names  # noqa: E402
 
 GB = 1000 ** 3
 KEEP_DAYS = 30          # deleted files and earlier versions
@@ -44,13 +45,19 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
   pw_hash BLOB NOT NULL, pw_salt BLOB NOT NULL,
-  is_admin INTEGER NOT NULL DEFAULT 0, space INTEGER NOT NULL,
+  email TEXT, is_admin INTEGER NOT NULL DEFAULT 0, space INTEGER NOT NULL,
   created REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created REAL NOT NULL,
   used REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS invites (
-  code_hash TEXT PRIMARY KEY, made_by INTEGER NOT NULL, created REAL NOT NULL);
+  code_hash TEXT PRIMARY KEY, made_by INTEGER NOT NULL, created REAL NOT NULL,
+  email TEXT, folder_id INTEGER, role TEXT, may_join INTEGER NOT NULL DEFAULT 1,
+  proof INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS email_checks (
+  code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, email TEXT NOT NULL,
+  created REAL NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email);
 CREATE TABLE IF NOT EXISTS folders (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
   owner INTEGER NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
@@ -224,7 +231,65 @@ class Store:
         self.db.execute("DELETE FROM members WHERE user_id=?", (uid,))
         self.db.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
         self.db.execute("DELETE FROM invites WHERE made_by=?", (uid,))
+        self.db.execute("DELETE FROM email_checks WHERE user_id=?", (uid,))
         self.db.execute("DELETE FROM users WHERE id=?", (uid,))
+
+    # ---------- invitations by email ----------
+    def settings(self):
+        try:
+            with open(os.path.join(self.folder, "settings.json"),
+                      encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def save_settings(self, data):
+        path = os.path.join(self.folder, "settings.json")
+        fd = os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(path + ".new", path)
+
+    def invite(self, code):
+        """A living invitation, or None. Its maker must still own the folder."""
+        row = self.one("SELECT * FROM invites WHERE code_hash=? AND created>?",
+                       (digest(tidy_code(code)), time.time() - INVITE_DAYS * 86400))
+        if row and row["folder_id"] and not self.one(
+                "SELECT 1 FROM folders WHERE id=? AND owner=?",
+                (row["folder_id"], row["made_by"])):
+            return None
+        return row
+
+    def add_invite(self, uid, may_join, email=None, folder=None, role=None):
+        if email:              # a new one takes the place of the old one
+            self.db.execute("DELETE FROM invites WHERE email=? AND folder_id IS ?",
+                            (email, folder))
+        code = new_code()
+        self.db.execute("INSERT INTO invites VALUES (?,?,?,?,?,?,?,0)",
+                        (digest(tidy_code(code)), uid, time.time(), email, folder,
+                         role, int(may_join)))
+        return code
+
+    def use_invite(self, row, uid):
+        """Somebody accepted: into the folder, and the code is used up."""
+        fid = row["folder_id"]
+        if row["proof"] and not self.one("SELECT 1 FROM users WHERE email=?",
+                                         (row["email"],)):
+            self.db.execute("UPDATE users SET email=? WHERE id=? AND email IS NULL",
+                            (row["email"], uid))
+        self.db.execute("DELETE FROM invites WHERE code_hash=?", (row["code_hash"],))
+        if fid:
+            there = self.one("SELECT joined FROM members WHERE folder_id=? AND "
+                             "user_id=?", (fid, uid))
+            if not there:
+                self.db.execute("INSERT INTO members VALUES (?,?,?,1,?)",
+                                (fid, uid, row["role"], row["made_by"]))
+            elif not there["joined"]:
+                self.db.execute("UPDATE members SET joined=1 WHERE folder_id=? AND "
+                                "user_id=?", (fid, uid))
+            if not there or not there["joined"]:
+                self.log(fid, uid, "joined", "the folder")
+            self.bump(fid)
 
     # ---------- folders ----------
     def add_folder(self, uid, name):
@@ -236,7 +301,7 @@ class Store:
         return fid
 
     def drop_folder(self, fid):
-        for table in ("members", "files", "versions", "activity"):
+        for table in ("members", "files", "versions", "activity", "invites"):
             self.db.execute(f"DELETE FROM {table} WHERE folder_id=?", (fid,))
         self.db.execute("DELETE FROM folders WHERE id=?", (fid,))
 
@@ -271,7 +336,12 @@ class Store:
                                   "BY role='owner' DESC, user_id", (row["id"],))]
         n = self.one("SELECT COUNT(*), COALESCE(SUM(size),0) FROM files WHERE "
                      "folder_id=? AND kind='file'", (row["id"],))
+        emails = [dict(r) for r in self.q(
+            "SELECT email, role FROM invites WHERE folder_id=? AND made_by=? AND "
+            "created>? ORDER BY created", (row["id"], uid,
+                                           time.time() - INVITE_DAYS * 86400))]
         return {"id": row["id"], "name": row["name"], "seq": row["seq"],
+                "emails": emails,
                 "owner": self.person(row["owner"]), "role": row["role"],
                 "yours": row["owner"] == uid, "people": people,
                 "files": n[0], "size": n[1]}
@@ -388,8 +458,9 @@ class Store:
         with self.change():
             self.db.execute("DELETE FROM versions WHERE gone_at<?", (old,))
             self.db.execute("DELETE FROM activity WHERE at<?", (old,))
-            self.db.execute("DELETE FROM invites WHERE created<?",
-                            (time.time() - INVITE_DAYS * 86400,))
+            for table in ("invites", "email_checks"):
+                self.db.execute(f"DELETE FROM {table} WHERE created<?",
+                                (time.time() - INVITE_DAYS * 86400,))
             self.db.execute("DELETE FROM sessions WHERE used<?",
                             (time.time() - SESSION_DAYS * 86400,))
         with self.lock:
@@ -477,7 +548,8 @@ class Handler(BaseHTTPRequestHandler):
                 m = pattern.fullmatch(url.path)
                 if m and method == self.command:
                     self.user = self.who() if signed_in else None
-                    answer = fn(self, *[int(g) for g in m.groups()])
+                    answer = fn(self, *[int(g) if g.isdigit() else g
+                                       for g in m.groups()])
                     if answer is not None:
                         self.send_json(200, answer)
                     return
@@ -551,6 +623,29 @@ class Handler(BaseHTTPRequestHandler):
         if self.close_connection:
             self.send_header("Connection", "close")
 
+    def send_page(self, words, status=200):
+        raw = words.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Robots-Tag", "noindex")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src "
+                         "'unsafe-inline'; form-action 'self'; base-uri 'none'; "
+                         "frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def form(self):
+        if self.body_left > MAX_JSON:
+            raise ApiError(413, "That is too long.")
+        raw = self.rfile.read(self.body_left)
+        self.body_left = 0
+        return {k: v[-1] for k, v in parse_qs(raw.decode("utf-8", "replace"),
+                                              keep_blank_values=True).items()}
+
     def path_arg(self):
         return names.check_path(self.query.get("path", ""))
 
@@ -590,7 +685,11 @@ def hello(h):
 
 @route("POST", "/api/join", signed_in=False)
 def join(h):
-    b, s = h.body(), h.store
+    return {"token": join_with(h, h.body())}
+
+
+def join_with(h, b):
+    s = h.store
     who = "join " + h.address()
     code = tidy_code(b.get("code", ""))
     name = text(b, "name", 60, "your name")
@@ -604,23 +703,32 @@ def join(h):
                 good = hmac.compare_digest(tidy_code(f.read()).encode(),
                                            code.encode())
         else:
-            good = s.one("SELECT 1 FROM invites WHERE code_hash=? AND created>?",
-                         (digest(code), time.time() - INVITE_DAYS * 86400))
+            good = s.invite(code)
+            if good and not good["may_join"]:
+                raise ApiError(403, "That invitation is only for people who already "
+                                    "have an account.")
         if not good:
             s.failed(who)
             raise ApiError(403, "That code is not right, or it was used already. "
                                 "Ask the person who runs Family Sharing for a new one.")
         uid = s.add_user(username, name, password, first)
-        s.db.execute("DELETE FROM invites WHERE code_hash=?", (digest(code),))
+        if not first:
+            s.use_invite(good, uid)
         token = s.new_session(uid)
     if first:
         os.unlink(s.setup_file)
-    return {"token": token}
+    return token
 
 
 @route("POST", "/api/sign-in", signed_in=False)
 def sign_in(h):
-    b, s = h.body(), h.store
+    uid = check_sign_in(h, h.body())
+    with h.store.change():
+        return {"token": h.store.new_session(uid)}
+
+
+def check_sign_in(h, b):
+    s = h.store
     username = str(b.get("username", "")).strip().lower()[:30]
     password = str(b.get("password", ""))[:500]
     whos = ("sign-in " + h.address(), "sign-in name " + username)
@@ -635,8 +743,7 @@ def sign_in(h):
             for who in whos:
                 s.failed(who)
         raise ApiError(403, "That user name and password do not go together.")
-    with s.change():
-        return {"token": s.new_session(row["id"])}
+    return row["id"]
 
 
 @route("POST", "/api/sign-out")
@@ -652,6 +759,7 @@ def me(h):
     with h.store.lock:
         return {"username": h.user["username"], "name": h.user["name"],
                 "admin": bool(h.user["is_admin"]), "space": h.user["space"],
+                "email": h.user["email"] or "",
                 "used": h.store.used_space(h.user["id"]), "keep_days": KEEP_DAYS}
 
 
@@ -710,11 +818,276 @@ def last_admin_stays(s, uid):
 @route("POST", "/api/invites")
 def make_invite(h):
     admin_only(h)
-    code = new_code()
     with h.store.change():
-        h.store.db.execute("INSERT INTO invites VALUES (?,?,?)",
-                           (digest(tidy_code(code)), h.user["id"], time.time()))
+        code = h.store.add_invite(h.user["id"], True)
     return {"code": code, "days": INVITE_DAYS}
+
+
+def post_letter(settings, to, subject, words, link, button):
+    try:
+        mail.send(settings, to, subject, words, link, button)
+    except (OSError, smtplib.SMTPException, ValueError) as e:
+        sys.stderr.write(f"An email was not sent: {type(e).__name__}\n")
+        raise ApiError(502, "The server could not send the email. The person who runs "
+                            "Family Sharing should look at the email settings.",
+                       "mail") from None
+
+
+def email_field(b):
+    try:
+        return mail.tidy(b.get("email", ""))
+    except ValueError as e:
+        raise ApiError(400, str(e)) from None
+
+
+def count_letters(h):
+    """So that nobody can use the server to pester people."""
+    with h.store.lock:
+        who = f"letters {h.user['id']}"
+        h.store.slow_down(who, most=30, seconds=86400)
+        h.store.failed(who)
+
+
+@route("POST", "/api/email-invites")
+def email_invite(h):
+    """Invites an email address, into a folder or only to Family Sharing. When
+    the server has no email account, the answer has the code, and the app
+    puts it into an email in the person's own mail program."""
+    b, s, uid = h.body(), h.store, h.user["id"]
+    to, fid, role = email_field(b), b.get("folder"), b.get("role")
+    settings, folder = s.settings(), None
+    if fid is None:
+        admin_only(h)
+        role = None
+    elif not isinstance(fid, int) or role not in ("edit", "view"):
+        raise ApiError(400, "Please choose what the person may do.")
+    count_letters(h)
+    with s.change():
+        if fid is not None:
+            folder = s.access(uid, fid, "owner")["name"]
+            if s.one("SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE "
+                     "m.folder_id=? AND u.email=? AND m.joined=1", (fid, to)):
+                raise ApiError(409, "That person is in the folder already.")
+        may_join = bool(h.user["is_admin"] or settings.get("members_invite", True))
+        code = s.add_invite(uid, may_join, to, fid, role)
+        if fid is not None:
+            s.bump(fid)
+    if not settings.get("host"):
+        return {"sent": False, "code": code, "days": INVITE_DAYS}
+    send_invite(h, settings, to, folder, role, code, fid)
+    return {"sent": True, "days": INVITE_DAYS}
+
+
+def send_invite(h, settings, to, folder, role, code, fid):
+    s = h.store
+    subject, words, link = mail.invitation(h.user["name"], folder, role,
+                                           settings["public"], code, INVITE_DAYS)
+    try:
+        post_letter(settings, to, subject, words, link, "Answer the invitation")
+    except ApiError:
+        with s.change():
+            s.db.execute("DELETE FROM invites WHERE code_hash=?",
+                         (digest(tidy_code(code)),))
+            if fid is not None:
+                s.bump(fid)
+        raise
+    # Only the server and the owner of that address have seen the code, so
+    # whoever uses it owns the address.
+    with s.change():
+        s.db.execute("UPDATE invites SET proof=1 WHERE code_hash=?",
+                     (digest(tidy_code(code)),))
+
+
+@route("POST", r"/api/folders/(\d+)/cancel-email")
+def cancel_email(h, fid):
+    to, s = email_field(h.body()), h.store
+    with s.change():
+        s.access(h.user["id"], fid, "owner")
+        s.db.execute("DELETE FROM invites WHERE folder_id=? AND email=?", (fid, to))
+        s.bump(fid)
+    return {}
+
+
+@route("GET", "/api/admin/settings")
+def get_settings(h):
+    admin_only(h)
+    data = h.store.settings()
+    data["password"] = bool(data.get("password"))
+    return data
+
+
+@route("POST", "/api/admin/settings")
+def set_settings(h):
+    """The email account of the server. It is kept only after a test email."""
+    admin_only(h)
+    b, s = h.body(), h.store
+    data = {"members_invite": b.get("members_invite") is True}
+    if b.get("host"):
+        try:
+            public = api.tidy_address(str(b.get("public", "")))
+            port = int(b.get("port"))
+            if not 0 < port < 65536:
+                raise ValueError
+        except (ValueError, TypeError) as e:
+            raise ApiError(400, str(e) if "address" in str(e) else
+                           "The port has to be a number, such as 587.") from None
+        old = s.settings()
+        host = text(b, "host", 200, "the mail server")
+        user = str(b.get("user", "")).strip()[:200]
+        password = str(b.get("password") or "")[:500]
+        if not password and (old.get("host"), old.get("user")) == (host, user):
+            password = old.get("password", "")
+        data.update(host=host, port=port, user=user, password=password,
+                    sender=email_field({"email": b.get("sender")}), public=public)
+        count_letters(h)
+        post_letter(data, data["sender"], "Family Sharing can send email",
+                    "This is a test. Invitations to Family Sharing will come from this "
+                    "address.\n", "", "")
+    with s.lock:
+        s.save_settings(data)
+    return {}
+
+
+@route("POST", "/api/me/email")
+def my_email(h):
+    """The address counts only after its owner opened the link."""
+    to, s = email_field(h.body()), h.store
+    settings = s.settings()
+    if not settings.get("host"):
+        raise ApiError(409, "This server has no email account yet, so it can't check "
+                            "your address. You do not need this to share by email.")
+    count_letters(h)
+    code = new_code()
+    with s.change():
+        s.db.execute("DELETE FROM email_checks WHERE user_id=?", (h.user["id"],))
+        s.db.execute("INSERT INTO email_checks VALUES (?,?,?,?)",
+                     (digest(tidy_code(code)), h.user["id"], to, time.time()))
+    link = f"{settings['public']}/e/{code}"
+    post_letter(settings, to, "Is this your email address?",
+                f"Hello,\n\nThe Family Sharing account {h.user['username']} wants to use "
+                f"this email address. If that is you, open this link:\n{link}\n\nIf it "
+                "is not you, do nothing.\n", link, "Yes, this is my address")
+    return {}
+
+
+# ---------- the pages that the emails lead to ----------
+LINK = r"((?:[a-z0-9]{4}-){3}[a-z0-9]{4})"
+
+
+def gone(h):
+    with h.store.lock:
+        h.store.failed("link " + h.address())
+    h.send_page(mail.page("This link does not work any more", "<p>It was used already, it "
+                          "is too old, or it was taken back. Ask the person who sent it "
+                          "for a new one.</p>"), 404)
+
+
+def show_invite(h, row, given=None, problem="", status=200):
+    s = h.store
+    with s.lock:
+        inviter = s.person(row["made_by"])["name"]
+        folder = row["folder_id"] and s.one("SELECT name FROM folders WHERE id=?",
+                                            (row["folder_id"],))["name"]
+        known = row["proof"] and s.one("SELECT name FROM users WHERE email=?",
+                                       (row["email"],))
+    h.send_page(mail.answer_page(inviter, folder, row["role"],
+                                 known["name"] if known else "", row["may_join"],
+                                 given or {}, problem), status)
+
+
+def find_invite(h, code):
+    with h.store.lock:
+        h.store.slow_down("link " + h.address(), most=20)
+        return h.store.invite(code)
+
+
+@route("GET", "/i/" + LINK, signed_in=False)
+def invite_page(h, code):
+    """Only shows the question: mail programs open links by themselves."""
+    row = find_invite(h, code)
+    if row:
+        show_invite(h, row)
+    else:
+        gone(h)
+
+
+@route("POST", "/i/" + LINK, signed_in=False)
+def invite_answer(h, code):
+    b, s = h.form(), h.store
+    row, do = find_invite(h, code), b.get("do")
+    if not row:
+        return gone(h)
+    if do == "no":
+        with s.change():
+            s.db.execute("DELETE FROM invites WHERE code_hash=?", (row["code_hash"],))
+            if row["folder_id"]:
+                if row["proof"]:
+                    s.db.execute(
+                        "DELETE FROM members WHERE folder_id=? AND joined=0 AND user_id="
+                        "(SELECT id FROM users WHERE email=?)",
+                        (row["folder_id"], row["email"]))
+                s.bump(row["folder_id"])
+        return h.send_page(mail.page("You said no", "<p>The invitation is gone. You can "
+                                     "close this page.</p>"))
+    try:
+        if do == "join":
+            if b.get("password") != b.get("again"):
+                raise ApiError(400, "The two passwords are not the same.")
+            token = join_with(h, dict(b, code=code))
+            with s.change():             # the app signs in by itself later
+                uid = s.one("SELECT user_id FROM sessions WHERE token_hash=?",
+                            (digest(token),))[0]
+                s.db.execute("DELETE FROM sessions WHERE token_hash=?",
+                             (digest(token),))
+        else:
+            if do == "sign-in":
+                uid = check_sign_in(h, b)
+            elif do == "accept" and row["proof"]:
+                known = s.one("SELECT id FROM users WHERE email=?", (row["email"],))
+                if not known:
+                    raise ApiError(400, "Please sign in, or make an account.")
+                uid = known["id"]
+            else:
+                raise ApiError(400, "Please choose an answer.")
+            with s.change():
+                again = s.invite(code)     # it may have been used meanwhile
+                if not again:
+                    return gone(h)
+                s.use_invite(again, uid)
+    except ApiError as e:
+        return show_invite(h, row, b, e.message, e.status)
+    with s.lock:
+        folder = row["folder_id"] and s.one("SELECT name FROM folders WHERE id=?",
+                                            (row["folder_id"],))["name"]
+        username = s.person(uid)["username"]
+    h.send_page(mail.done_page(folder, s.settings().get("public") or
+                               "the address in your email, up to the slash and the i",
+                               username))
+
+
+@route("GET", "/e/" + LINK, signed_in=False)
+def email_page(h, code):
+    h.send_page(mail.page("Is this your email address?", '<form method="post"><button>'
+                          "Yes, this is my address</button></form>"))
+
+
+@route("POST", "/e/" + LINK, signed_in=False)
+def email_answer(h, code):
+    h.form()
+    s, sha = h.store, digest(tidy_code(code))
+    with s.change():
+        s.slow_down("link " + h.address(), most=20)
+        row = s.one("SELECT * FROM email_checks WHERE code_hash=? AND created>?",
+                    (sha, time.time() - 86400))
+        if row:
+            s.db.execute("UPDATE users SET email=NULL WHERE email=?", (row["email"],))
+            s.db.execute("UPDATE users SET email=? WHERE id=?",
+                         (row["email"], row["user_id"]))
+            s.db.execute("DELETE FROM email_checks WHERE code_hash=?", (sha,))
+    if not row:
+        return gone(h)
+    h.send_page(mail.page("Thank you", "<p>Invitations to this address go to your "
+                          "Family Sharing account now.</p>"))
 
 
 @route("POST", "/api/admin/person")
@@ -832,7 +1205,17 @@ def share_folder(h, fid):
                          (fid, row["id"], role, h.user["id"]))
             s.log(fid, h.user["id"], "shared the folder with", row["name"])
         s.bump(fid)
-    return {}
+        settings, code = s.settings(), None
+        if not there and row["email"] and settings.get("host"):
+            code = s.add_invite(h.user["id"], False, row["email"], fid, role)
+            folder = s.one("SELECT name FROM folders WHERE id=?", (fid,))["name"]
+    if code:
+        try:
+            count_letters(h)
+            send_invite(h, settings, row["email"], folder, role, code, fid)
+        except ApiError:
+            return {"sent": False}        # the invitation in the app is there
+    return {"sent": bool(code)}
 
 
 @route("POST", r"/api/folders/(\d+)/answer")
@@ -849,6 +1232,8 @@ def answer_invitation(h, fid):
         else:
             s.db.execute("DELETE FROM members WHERE folder_id=? AND user_id=?",
                          (fid, uid))
+        s.db.execute("DELETE FROM invites WHERE folder_id=? AND email=?",
+                     (fid, h.user["email"]))
         s.bump(fid)
     return {}
 
@@ -870,6 +1255,8 @@ def remove_person(h, fid):
                                 "instead.")
         s.db.execute("DELETE FROM members WHERE folder_id=? AND user_id=?",
                      (fid, row["id"]))
+        s.db.execute("DELETE FROM invites WHERE folder_id=? AND email=(SELECT email "
+                     "FROM users WHERE id=?)", (fid, row["id"]))
         s.bump(fid)
         s.log(fid, h.user["id"], "left" if myself else "took out",
               "the folder" if myself else row["name"])
