@@ -24,7 +24,7 @@ This also sets up nginx with https, which the app insists on for internet addres
 
 Read the setup code on the server: `sudo cat /var/lib/private/family-sharing/setup-code.txt`. In the app choose "Join with an invitation" and type a link made of the address, `/i/` and that code, such as `https://share.sonalinux.com/i/abcd-abcd-abcd-abcd`. This first person is the administrator, who invites the others by email.
 
-Then choose Email settings of the server in the Account menu, so that the server can send the invitations by itself. The password of the email account is kept in `settings.json` in the data folder, which only the server can read.
+Then choose Email and sign up settings of the server in the Account menu, so that the server can send the invitations by itself. The password of the email account is kept in `settings.json` in the data folder, which only the server can read.
 
 ## Good to know
 

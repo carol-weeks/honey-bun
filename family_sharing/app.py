@@ -264,7 +264,7 @@ class Window(wx.Frame):
                 ("&Account", [
                     ("&Invite somebody to Family Sharing by email\tCtrl+I", self.invite),
                     ("&People on Family Sharing", self.people_all),
-                    ("Email se&ttings of the server", self.email_settings), None,
+                    ("Email and sign up se&ttings of the server", self.email_settings), None,
                     ("My &email address", self.my_email),
                     ("My &space", self.my_space),
                     ("&Change my password", self.change_password),
@@ -437,12 +437,14 @@ class Window(wx.Frame):
 
     def welcome(self):
         v = Form(self, "Welcome to Family Sharing", [("choice", "&What would you like to do", [
-            "Sign in", "Join with an invitation",
+            "Sign in", "Sign up: ask for an account",
+            "Join with an invitation from an email",
             "Set up Family Sharing on this computer, to keep the files here"], 0)]).ask()
         if not v:
             self.status.SetValue("You are not signed in. To sign in, press F5.")
             return
-        (self.ask_sign_in, self.ask_join, self.ask_setup)[v["choice"]]()
+        (self.ask_sign_in, self.ask_sign_up, self.ask_join,
+         self.ask_setup)[v["choice"]]()
 
     def ask_sign_in(self, start=None):
         start = start or {}
@@ -478,6 +480,62 @@ class Window(wx.Frame):
                  v.get("username", "")),
                 ("password", "A &password of at least 10 letters", "password", ""),
                 ("again", "The password a&gain", "password", "")]
+
+    def ask_sign_up(self, start=None):
+        start = start or {}
+
+        def check(v):
+            try:
+                mail.tidy(v["email"])
+            except ValueError as e:
+                return str(e)
+            return self.check_account(v)
+        v = Form(self, "Sign up for Family Sharing", [
+            ("address", "Address of the &server", "text",
+             start.get("address", self.settings.get("address", ""))),
+            ("email", "Your &email address", "text", start.get("email", "")),
+            *self.account_fields(start)],
+            "The person who runs Family Sharing is asked to let you in. After that you "
+            "can sign in.", "Sign up", check).ask()
+        if not v:
+            return self.welcome()
+
+        def work():
+            c = api.Client(v["address"])
+            c.hello()
+            c.post("/api/sign-up", name=v["name"], username=v["username"],
+                   email=v["email"], password=v["password"])
+            return c.address
+
+        def then(address):
+            self.set(address=address, username=v["username"].strip().lower())
+            self.tell("You signed up.", "done")
+            self.message("You signed up. The person who runs Family Sharing is asked to "
+                         "let you in. After that, start Family Sharing and choose Sign "
+                         "in.")
+            self.welcome()
+        self.do(work, then, "Signing up.", lambda: self.ask_sign_up(v))
+
+    def answer_sign_up(self, i):
+        client = self.client
+        with wx.MessageDialog(
+                self, f"{i['name']} wants an account. User name {i['username']}, email "
+                f"address {i['email']}. The email address was not checked. Only say yes "
+                "if you know this person.", "Sign up",
+                wx.YES_NO | wx.CANCEL | wx.ICON_QUESTION) as d:
+            d.SetYesNoCancelLabels("&Yes, let them in", "&No", "&Decide later")
+            result = d.ShowModal()
+        if result not in (wx.ID_YES, wx.ID_NO):
+            return
+        yes = result == wx.ID_YES
+
+        def then(data):
+            self.tell(f"{i['name']} has an account now." + (
+                " They got an email about it." if data["sent"] else
+                " Please tell them that they can sign in.") if yes else
+                f"You said no to {i['name']}.", "done")
+            self.look_now(quiet=True)
+        self.do(lambda: client.post("/api/admin/sign-up", id=i["id"], yes=yes), then)
 
     def ask_join(self, start=None):
         start = start or {}
@@ -657,11 +715,15 @@ class Window(wx.Frame):
                                              if len(items) > 3 else ""), "news")
 
     def show_folders(self, overview):
-        before = {i["id"] for i in self.invitations}
-        self.invitations = overview["invitations"]
+        # Sign ups, for administrators, are at the top with the invitations.
+        before = {("s" if "username" in i else "i", i["id"]) for i in self.invitations}
+        signups = overview.get("signups", [])
+        self.invitations = signups + overview["invitations"]
         self.folders = overview["folders"]
-        lines = [f"Invitation: {i['from']['name']} wants to share {i['name']} with you. "
-                 "Press Enter to answer." for i in self.invitations]
+        lines = [f"Sign up: {i['name']} wants an account. Press Enter to answer."
+                 for i in signups]
+        lines += [f"Invitation: {i['from']['name']} wants to share {i['name']} with you. "
+                  "Press Enter to answer." for i in overview["invitations"]]
         for f in self.folders:
             others = [p["name"] + ("" if p["joined"] else ", who has not answered yet")
                       for p in f["people"] if p["username"] != self.settings.get(
@@ -678,11 +740,17 @@ class Window(wx.Frame):
                          f"{names.size_words(f['size'])}"
                          + ("" if self.sync.is_wanted(f["id"]) else
                             ", not kept on this computer"))
-        ids = [("i", i["id"]) for i in self.invitations] + [
+        ids = [("s", i["id"]) for i in signups] + [
+            ("i", i["id"]) for i in overview["invitations"]] + [
             ("f", f["id"]) for f in self.folders]
         self.fill(self.folder_list, lines or ["No folders yet. Press Control N to "
                                               "make one."], ids, "folder_ids")
-        new = [i for i in self.invitations if i["id"] not in before]
+        asking = [i for i in signups if ("s", i["id"]) not in before]
+        if asking:
+            self.tell(f"{asking[0]['name']} wants an account" + (
+                f", and {len(asking) - 1} more" if len(asking) > 1 else "")
+                + ". It is at the top of the list of shared folders.", "invitation")
+        new = [i for i in overview["invitations"] if ("i", i["id"]) not in before]
         if new:
             self.tell(f"{new[0]['from']['name']} wants to share {new[0]['name']} with "
                       "you. The invitation is in the list of shared folders.",
@@ -772,7 +840,8 @@ class Window(wx.Frame):
             return self.enter_file()
         i = self.folder_list.GetSelection()
         if 0 <= i < len(self.invitations):
-            return self.answer(self.invitations[i])
+            i = self.invitations[i]
+            return self.answer_sign_up(i) if "username" in i else self.answer(i)
         if self.chosen_folder(tell=False):
             self.file_list.SetFocus()
         elif self.client:
@@ -1254,7 +1323,7 @@ class Window(wx.Frame):
             return
 
         def then(s):
-            v = Form(self, "Email settings of the server", [
+            v = Form(self, "Email and sign up settings of the server", [
                 ("host", "&Mail server, such as smtp.gmail.com", "text",
                  s.get("host", "")),
                 ("port", "P&ort", "text", str(s.get("port", 587))),
@@ -1265,7 +1334,9 @@ class Window(wx.Frame):
                 ("public", "&Address of Family Sharing, for the links", "text",
                  s.get("public") or self.reachable()[0]),
                 ("members_invite", "Everybody may &bring in new people by sharing a "
-                 "folder", "check", s.get("members_invite", True))],
+                 "folder", "check", s.get("members_invite", True)),
+                ("sign_up", "People may ask for an account with &Sign up", "check",
+                 s.get("sign_up", True))],
                 "With these, the server sends invitations by itself. Gmail needs an app "
                 "password, not your usual one. Leave the mail server empty to send "
                 "invitations from your own mail program. Leave the password empty to keep "

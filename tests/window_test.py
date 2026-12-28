@@ -124,7 +124,7 @@ def first():
     window("Family Sharing")
     until("the welcome", lambda: has("Join with an invitation"))
     check_names()
-    key("Down", "Down", "Return")
+    key("Down", "Down", "Down", "Return")
     window("Set up Family Sharing")
     check_names()
     for words in ("Carol", "carol", PASSWORD, PASSWORD):
@@ -273,6 +273,17 @@ def daily():
     until("the question", lambda: has("Yes, join"))
     key("alt+y")
     until("joined", lambda: has("Songs, from Josh, you can only look"))
+    # Somebody signs up, and Carol lets them in.
+    api.Client(address).post("/api/sign-up", name="Eve", username="eve",
+                             email="eve@example.org", password=PASSWORD)
+    until("sign up said", lambda: spoken("Eve wants an account."))
+    until("sign up shown", lambda: has("Sign up: Eve wants an account."))
+    key("alt+d", "Home", "Return")
+    until("the question", lambda: has("User name eve, email address eve@example.org"))
+    key("alt+y")
+    until("let in", lambda: spoken("Eve has an account now."))
+    assert api.Client(address).post("/api/sign-in", username="eve",
+                                    password=PASSWORD)["token"]
     # Close the window, and open it again by starting the app again.
     key("alt+F4")
     until("closed", lambda: not any(o.getRoleName() == "frame" and o.getState(
@@ -286,8 +297,49 @@ def daily():
     httpd.shutdown()
 
 
+def signup():
+    """Somebody new asks for an account in the app, by keys."""
+    httpd = server.make_server("127.0.0.1", 0, W + "/srv", reserve=0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    address = f"http://127.0.0.1:{httpd.server_address[1]}"
+    carol = api.Client(address)
+    carol.token = carol.post("/api/join", username="carol", name="Carol",
+                             code=open(httpd.store.setup_file).read(),
+                             password=PASSWORD)["token"]
+    p = app()
+    window("Family Sharing")
+    until("the welcome", lambda: has("Sign up: ask for an account"))
+    key("Down", "Return")
+    window("Sign up for Family Sharing")
+    check_names()
+    for words in (address, "eve@example.org", "Eve", "eve", PASSWORD):
+        type_words(words)
+        key("Tab")
+    type_words(PASSWORD)
+    key("Return")
+    until("signed up", lambda: has("You signed up. The person who runs"))
+    ask = carol.get("/api/folders")["signups"][0]
+    assert (ask["name"], ask["email"]) == ("Eve", "eve@example.org")
+    key("Return")
+    until("the welcome again", lambda: has("Sign up: ask for an account"))
+    carol.post("/api/admin/sign-up", id=ask["id"], yes=True)
+    key("Return")
+    window("Sign in to Family Sharing")
+    key("Tab", "Tab")          # the address and the user name are there already
+    type_words(PASSWORD)
+    key("Return")
+    until("the question about starting", lambda: has("Yes, start by itself"))
+    key("alt+n")
+    until("signed in", lambda: has("Welcome, Eve"))
+    key("Return")
+    until("her folder", lambda: has("My Files, only you can see it"))
+    key("ctrl+q")
+    until("the end", lambda: p.poll() is not None)
+    httpd.shutdown()
+
+
 try:
-    {"first": first, "daily": daily}[sys.argv[1]]()
+    {"first": first, "daily": daily, "signup": signup}[sys.argv[1]]()
 finally:
     if sys.argv[1] == "first" and system.server_running():
         system.stop_server()            # also when the test failed

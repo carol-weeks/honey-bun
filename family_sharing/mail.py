@@ -157,3 +157,28 @@ def done_page(folder, server, username):
                 "If you have it already, the folder comes by itself.</li><li>Choose Sign "
                 f"in.</li><li>Address of the server: {html.escape(server)}</li><li>User "
                 f"name: {html.escape(username)}</li></ol>")
+
+
+def sign_up_page(given, problem=""):
+    return page("Sign up for Family Sharing", "<p>Family Sharing keeps shared folders for "
+                "Sona people. When you sign up, the person who runs it is asked to let "
+                "you in. After that you can sign in with the app.</p><form method=\"post\">"
+                + field("name", "Your name, as others see it", given.get("name", ""),
+                        auto="name")
+                + field("email", "Your email address", given.get("email", ""), "email",
+                        "email", "Only the person who runs Family Sharing sees it.")
+                + field("username", "Choose a user name", given.get("username", ""),
+                        auto="username", about="3 to 30 letters or numbers, with no "
+                        "spaces.")
+                + field("password", "Choose a password", kind="password",
+                        auto="new-password", about="At least 10 letters. Three or four "
+                        "words together work well.")
+                + field("again", "The password again", kind="password",
+                        auto="new-password")
+                + "<button>Sign up</button></form>", problem)
+
+
+HOME = page("Family Sharing", "<p>Shared folders for Sona people, on Sona and on Windows."
+            '</p><ul><li><a href="signup">Sign up for an account</a></li>'
+            f'<li><a href="{APP}">Get the Family Sharing app</a></li></ul>'
+            "<p>If you have an account, sign in with the app.</p>")

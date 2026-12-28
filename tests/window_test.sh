@@ -3,7 +3,7 @@
 # screen reader gets. Safe beside a running screen reader: it has its own home,
 # runtime folder, display, D-Bus and accessibility bus, and stand-ins for
 # everything that speaks, plays or opens something.
-#   nix-shell --run "tests/window_test.sh first"    (or: daily)
+#   nix-shell --run "tests/window_test.sh first"    (or: daily, signup)
 # Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)

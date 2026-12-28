@@ -1,11 +1,12 @@
 # Family Sharing
 
-Shared folders for Sona people, on Sona and on Windows. It works like Dropbox, OneDrive or Google Drive, but only people with an invitation can join, and there are no public links. Made for screen readers first: everything works from the keyboard, and every control has a name.
+Shared folders for Sona people, on Sona and on Windows. It works like Dropbox, OneDrive or Google Drive, but only people who are invited, or let in by an administrator, can join, and there are no public links. Made for screen readers first: everything works from the keyboard, and every control has a name.
 
 ## What it does
 
 - Everybody has folders of their own, and can share each of them with other people. For each person you choose whether they can change files or only look.
 - Invitations go by email, and people accept from the email: a link opens a page to accept or say no, and to make an account. The server sends the email, or your own mail program does.
+- People can also sign up, in the app or on the web page of the server. An administrator says yes or no to each of them.
 - A Family Sharing folder on your computer keeps itself up to date with the server, in both directions, also while the window is closed.
 - Family Sharing says what others do, such as "Josh added song.mp3, in Music".
 - Deleted files and earlier versions are kept for 30 days. When two people change the same file at once, both files are kept. Before many deletions it asks.

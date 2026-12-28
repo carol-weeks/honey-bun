@@ -1,7 +1,7 @@
 Family Sharing guide
 
 What it is
-Family Sharing keeps folders that you share with other Sona people. It works on Sona and on Windows. People can only join with an invitation, and there are no public links.
+Family Sharing keeps folders that you share with other Sona people. It works on Sona and on Windows. People can only join with an invitation, or when an administrator says yes to their sign up, and there are no public links.
 
 The Family Sharing folder
 On your computer there is a folder called Family Sharing, in your home folder. Inside it is a folder for each shared folder. Anything you put in one of them, change or delete is the same on the server a few seconds later, and then on the computers of everybody in that folder. My Files is only for you, until you share it.
@@ -23,8 +23,11 @@ Press Control P to hear who is in a folder and who has not answered, to change w
 Inviting somebody without a folder
 An administrator presses Control I and types an email address. The first person on a server is its administrator, and can make others administrators too.
 
-Email settings
-An administrator finds Email settings of the server in the Account menu. There you can also choose whether everybody, or only administrators, may bring in new people.
+Signing up
+Somebody without an invitation can ask for an account. In the app, choose Sign up at the start. In a web browser, open the address of the server and choose Sign up. An administrator hears about it, and finds it at the top of the shared folders. Press Enter on it to say yes or no. Until then the person can't sign in and sees nothing.
+
+Email and sign up settings
+An administrator finds Email and sign up settings of the server in the Account menu. There you can also choose whether everybody, or only administrators, may bring in new people, and turn signing up off.
 In the Account menu, My email address ties your address to your account. Then you can accept invitations from the email with one press.
 
 Nothing gets lost

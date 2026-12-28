@@ -100,6 +100,7 @@ class ServerTests(Base):
         self.assertEqual({p.pattern for _, p, _, signed_in in server.ROUTES
                           if not signed_in},
                          {"/api/hello", "/api/join", "/api/sign-in",
+                          "/api/sign-up", "/signup", "/",
                           "/i/" + server.LINK, "/e/" + server.LINK})
 
     def test_sign_in(self):
@@ -513,6 +514,58 @@ class MailTests(Base):
         self.assertEqual(self.web(self.link(), do="accept")[0], 200)
         self.assertEqual(self.files(self.josh, fid), {})
         self.assertEqual(self.josh.get("/api/folders")["invitations"], [])
+
+    def test_sign_up(self):
+        c = api.Client(self.address)
+        self.assertIn("Sign up", self.web(self.address + "/")[1])
+        self.assertIn("Choose a password", self.web(self.address + "/signup")[1])
+        form = dict(name="Eve <b>", username="Eve", email="eve@example.org",
+                    password=PASSWORD)
+        status, page = self.web(self.address + "/signup", **form, again="other")
+        self.assertEqual(status, 400)
+        self.assertIn("Eve &lt;b&gt;", page)
+        self.assertNotIn(PASSWORD, page)
+        mark = self.carol.get("/api/wait")["mark"]
+        self.assertEqual(self.web(self.address + "/signup", **form, again=PASSWORD)[0],
+                         200)
+        self.assertNotEqual(self.carol.get("/api/wait", mark=mark)["mark"], mark)
+        # Not in before the answer, and only a right password hears that it waits.
+        e = self.refused(403, c.post, "/api/sign-in", username="eve", password=PASSWORD)
+        self.assertEqual(e.code, "waiting")
+        e = self.refused(403, c.post, "/api/sign-in", username="eve", password="wrong")
+        self.assertEqual(e.code, "")
+        self.assertEqual(len(self.carol.get("/api/people")["people"]), 3)
+        self.refused(409, c.post, "/api/sign-up", **dict(form, username="josh"))
+        self.refused(409, c.post, "/api/sign-up", **form)
+        self.assertEqual(self.josh.get("/api/folders")["signups"], [])
+        ask = self.carol.get("/api/folders")["signups"][0]
+        self.assertNotIn("pw_hash", ask)
+        self.refused(403, self.josh.post, "/api/admin/sign-up", id=ask["id"], yes=True)
+        self.connect_mail()
+        self.assertTrue(self.carol.post("/api/admin/sign-up", id=ask["id"],
+                                        yes=True)["sent"])
+        self.assertIn("User name: eve",
+                      self.post.letters[-1].get_body(("plain",)).get_content())
+        c.token = c.post("/api/sign-in", username="eve", password=PASSWORD)["token"]
+        self.assertEqual(c.get("/api/me")["email"], "")   # nobody checked it
+        self.assertFalse(c.get("/api/me")["admin"])
+        self.refused(404, self.carol.post, "/api/admin/sign-up", id=ask["id"], yes=True)
+
+    def test_sign_up_no_off_and_limits(self):
+        c, form = api.Client(self.address), dict(name="X", email="x@example.org",
+                                                 password=PASSWORD)
+        c.post("/api/sign-up", username="xxx", **form)
+        ask = self.carol.get("/api/folders")["signups"][0]
+        self.carol.post("/api/admin/sign-up", id=ask["id"], yes=False)
+        e = self.refused(403, c.post, "/api/sign-in", username="xxx", password=PASSWORD)
+        self.assertEqual(e.code, "")
+        for n in range(4):
+            c.post("/api/sign-up", username=f"xxx{n}", **form)
+        self.refused(429, c.post, "/api/sign-up", username="xxx9", **form)
+        self.store.tries.clear()
+        self.carol.post("/api/admin/settings", host="", members_invite=True,
+                        sign_up=False)
+        self.refused(403, c.post, "/api/sign-up", username="xxx9", **form)
 
     def test_the_mail_password_stays_on_the_server(self):
         self.connect_mail()

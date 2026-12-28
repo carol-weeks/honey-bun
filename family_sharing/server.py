@@ -57,6 +57,10 @@ CREATE TABLE IF NOT EXISTS invites (
 CREATE TABLE IF NOT EXISTS email_checks (
   code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, email TEXT NOT NULL,
   created REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS signups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL, email TEXT NOT NULL, pw_hash BLOB NOT NULL,
+  pw_salt BLOB NOT NULL, created REAL NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email);
 CREATE TABLE IF NOT EXISTS folders (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
@@ -174,14 +178,26 @@ class Store:
         row = self.one("SELECT username, name FROM users WHERE id=?", (uid,))
         return dict(row) if row else {"username": "", "name": "somebody who left"}
 
-    def add_user(self, username, name, password, admin):
+    def free_username(self, username):
         username = username.lower()
         if not USERNAME.fullmatch(username):
             raise ApiError(400, "A user name has 3 to 30 letters or numbers, with "
                                 "no spaces.")
-        if self.one("SELECT 1 FROM users WHERE username=?", (username,)):
+        if self.one("SELECT 1 FROM users WHERE username=? UNION ALL SELECT 1 FROM "
+                    "signups WHERE username=?", (username, username)):
             raise ApiError(409, "Somebody already has that user name. "
                                 "Please choose another.")
+        return username
+
+    def signups(self, uid):
+        """Who asks for an account. Only administrators see it."""
+        if not self.one("SELECT is_admin FROM users WHERE id=?", (uid,))[0]:
+            return []
+        return [dict(r) for r in self.q("SELECT id, username, name, email, created "
+                                        "FROM signups ORDER BY id")]
+
+    def add_user(self, username, name, password, admin):
+        username = self.free_username(username)
         salt = secrets.token_bytes(16)
         uid = self.db.execute(
             "INSERT INTO users (username,name,pw_hash,pw_salt,is_admin,space,"
@@ -355,6 +371,7 @@ class Store:
                     {"id": r["id"], "name": r["name"], "role": r["role"],
                      "from": self.person(r["invited_by"] or r["owner"])}
                     for r in rows if not r["joined"]],
+                "signups": self.signups(uid),
                 "mark": self.mark(uid)}
 
     def mark(self, uid):
@@ -362,7 +379,8 @@ class Store:
         rows = self.q("SELECT f.id, f.seq, m.role, m.joined FROM folders f JOIN "
                       "members m ON m.folder_id=f.id WHERE m.user_id=? ORDER BY "
                       "f.id", (uid,))
-        return digest(json.dumps([list(r) for r in rows]))[:20]
+        return digest(json.dumps([[list(r) for r in rows], [
+            s["id"] for s in self.signups(uid)]]))[:20]
 
     # ---------- files ----------
     def blob(self, sha):
@@ -458,6 +476,7 @@ class Store:
         with self.change():
             self.db.execute("DELETE FROM versions WHERE gone_at<?", (old,))
             self.db.execute("DELETE FROM activity WHERE at<?", (old,))
+            self.db.execute("DELETE FROM signups WHERE created<?", (old,))
             for table in ("invites", "email_checks"):
                 self.db.execute(f"DELETE FROM {table} WHERE created<?",
                                 (time.time() - INVITE_DAYS * 86400,))
@@ -720,6 +739,86 @@ def join_with(h, b):
     return token
 
 
+def ask_for_account(h, b):
+    """Signing up: an administrator has to say yes first."""
+    s, who = h.store, "sign-up " + h.address()
+    name = text(b, "name", 60, "your name")
+    username = text(b, "username", 30, "a user name")
+    to, password = email_field(b), password_field(b)
+    salt = secrets.token_bytes(16)
+    with s.change():
+        s.slow_down(who, most=5, seconds=3600)
+        if not s.one("SELECT 1 FROM users") or not s.settings().get("sign_up", True):
+            raise ApiError(403, "Nobody can sign up here right now. Ask the person who "
+                                "runs Family Sharing for an invitation.")
+        if s.one("SELECT COUNT(*) FROM signups")[0] >= 200:
+            raise ApiError(429, "Too many people are waiting. Please try again later.")
+        s.db.execute("INSERT INTO signups (username,name,email,pw_hash,pw_salt,created) "
+                     "VALUES (?,?,?,?,?,?)",
+                     (s.free_username(username), name, to, pw_digest(password, salt),
+                      salt, time.time()))
+        s.failed(who)
+
+
+@route("POST", "/api/sign-up", signed_in=False)
+def sign_up(h):
+    ask_for_account(h, h.body())
+    return {}
+
+
+@route("GET", "/", signed_in=False)
+def home_page(h):
+    h.send_page(mail.HOME)
+
+
+@route("GET", "/signup", signed_in=False)
+def sign_up_form(h):
+    h.send_page(mail.sign_up_page({}))
+
+
+@route("POST", "/signup", signed_in=False)
+def sign_up_answer(h):
+    b = h.form()
+    try:
+        if b.get("password") != b.get("again"):
+            raise ApiError(400, "The two passwords are not the same.")
+        ask_for_account(h, b)
+    except ApiError as e:
+        return h.send_page(mail.sign_up_page(b, e.message), e.status)
+    h.send_page(mail.page("You signed up", "<p>The person who runs Family Sharing is asked "
+                          "to let you in. After that, sign in with the app.</p><p>"
+                          f'<a href="{mail.APP}">Get the Family Sharing app</a></p>'))
+
+
+@route("POST", "/api/admin/sign-up")
+def answer_sign_up(h):
+    admin_only(h)
+    b, s = h.body(), h.store
+    with s.change():
+        row = s.one("SELECT * FROM signups WHERE id=?", (b.get("id"),)) \
+            if isinstance(b.get("id"), int) else None
+        if not row:
+            raise ApiError(404, "Somebody answered that already.")
+        s.db.execute("DELETE FROM signups WHERE id=?", (row["id"],))
+        if b.get("yes") is not True:
+            return {"sent": False}
+        uid = s.add_user(row["username"], row["name"], secrets.token_hex(16), False)
+        s.db.execute("UPDATE users SET pw_hash=?, pw_salt=? WHERE id=?",
+                     (row["pw_hash"], row["pw_salt"], uid))
+    settings = s.settings()
+    if not settings.get("host"):
+        return {"sent": False}
+    try:
+        post_letter(settings, row["email"], "Your Family Sharing account is ready",
+                    f"Hello {row['name']},\n\nYou can sign in to Family Sharing now.\n\n"
+                    f"Address of the server: {settings['public']}\nUser name: "
+                    f"{row['username']}\n\nGet the app here:\n{mail.APP}\n", mail.APP,
+                    "Family Sharing for Sona and Windows")
+    except ApiError:
+        return {"sent": False}
+    return {"sent": True}
+
+
 @route("POST", "/api/sign-in", signed_in=False)
 def sign_in(h):
     uid = check_sign_in(h, h.body())
@@ -742,6 +841,12 @@ def check_sign_in(h, b):
         with s.lock:
             for who in whos:
                 s.failed(who)
+            ask = None if row else s.one("SELECT * FROM signups WHERE username=?",
+                                         (username,))
+        if ask and hmac.compare_digest(pw_digest(password, ask["pw_salt"]),
+                                       ask["pw_hash"]):
+            raise ApiError(403, "Your sign up has not been answered yet. Please try "
+                                "again later.", "waiting")
         raise ApiError(403, "That user name and password do not go together.")
     return row["id"]
 
@@ -921,7 +1026,8 @@ def set_settings(h):
     """The email account of the server. It is kept only after a test email."""
     admin_only(h)
     b, s = h.body(), h.store
-    data = {"members_invite": b.get("members_invite") is True}
+    data = {"members_invite": b.get("members_invite") is True,
+            "sign_up": b.get("sign_up", True) is True}
     if b.get("host"):
         try:
             public = api.tidy_address(str(b.get("public", "")))
