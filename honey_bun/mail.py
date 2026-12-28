@@ -154,7 +154,8 @@ def done_page(folder, server, username):
             if folder else "<p>You are a member of Honey Bun now.</p>")
     return page("You accepted", what + "<h2>To see the files</h2><ol><li>Get the Family "
                 f'Sharing app: <a href="{APP}">Honey Bun for Sona and Windows</a>. '
-                "If you have it already, the folder comes by itself.</li><li>Choose Sign "
+                "If you have it already, the folder comes by itself. On an iPhone, "
+                '<a href="../app/">open Honey Bun here</a>.</li><li>Choose Sign '
                 f"in.</li><li>Address of the server: {html.escape(server)}</li><li>User "
                 f"name: {html.escape(username)}</li></ol>")
 
@@ -181,4 +182,7 @@ def sign_up_page(given, problem=""):
 HOME = page("Honey Bun", "<p>Shared folders for Sona people, on Sona and on Windows."
             '</p><ul><li><a href="signup">Sign up for an account</a></li>'
             f'<li><a href="{APP}">Get the Honey Bun app</a></li></ul>'
-            "<p>If you have an account, sign in with the app.</p>")
+            '<h2>On a phone</h2><p><a href="app/">Open Honey Bun in this browser</a>. On an '
+            "iPhone, open this page in Safari, choose Share, then Add to Home Screen, and "
+            "Honey Bun is there like an app. For Android there is also an app to "
+            "install.</p>")

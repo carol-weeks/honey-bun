@@ -23,6 +23,10 @@ Press Control P to hear who is in a folder and who has not answered, to change w
 Inviting somebody without a folder
 An administrator presses Control I and types an email address. The first person on a server is its administrator, and can make others administrators too.
 
+On your phone
+iPhone or iPad: open the address of the server in Safari and choose Open Honey Bun in this browser. To keep it like an app, choose Share, then Add to Home Screen. Android: install the Honey Bun app and type the address of the server.
+On a phone you see your files on the server. The phone does not keep a folder of its own up to date. To save a file on the phone, open it and choose Open or save this file. To send photos and files, open a folder and choose Add files from this phone.
+
 Signing up
 Somebody without an invitation can ask for an account. In the app, choose Sign up at the start. In a web browser, open the address of the server and choose Sign up. An administrator hears about it, and finds it at the top of the shared folders. Press Enter on it to say yes or no. Until then the person can't sign in and sees nothing.
 

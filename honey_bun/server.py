@@ -151,6 +151,7 @@ class Store:
         self.changed = threading.Condition(self.lock)
         self.stopping = False
         self.tries = {}
+        self.tickets = {}        # for opening a file by its link: see ticket()
         self.db = sqlite3.connect(os.path.join(folder, "honey-bun.db"),
                                   check_same_thread=False)
         self.db.row_factory = sqlite3.Row
@@ -771,6 +772,41 @@ def home_page(h):
     h.send_page(mail.HOME)
 
 
+WEB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "web")
+WEB_FILES = {"": ("index.html", "text/html; charset=utf-8"),
+             "app.js": ("app.js", "text/javascript; charset=utf-8"),
+             "style.css": ("style.css", "text/css; charset=utf-8"),
+             "icon.png": ("icon.png", "image/png"),
+             "manifest.webmanifest": ("manifest.webmanifest",
+                                      "application/manifest+json")}
+
+
+@route("GET", "/app", signed_in=False)
+def phone_start(h):
+    h.send_page(mail.page("Honey Bun", '<p><a href="app/">Open Honey Bun</a></p>'))
+
+
+@route("GET", r"/app/([a-z.]*)", signed_in=False)
+def phone_app(h, name):
+    """Honey Bun for iPhones, Android phones and other browsers."""
+    if name not in WEB_FILES:
+        raise ApiError(404, "There is nothing here.")
+    file, kind = WEB_FILES[name]
+    with open(os.path.join(WEB, file), "rb") as f:
+        raw = f.read()
+    h.send_response(200)
+    h.send_header("Content-Type", kind)
+    h.send_header("Content-Length", str(len(raw)))
+    h.send_header("Cache-Control", "no-cache")
+    h.send_header("X-Content-Type-Options", "nosniff")
+    h.send_header("Referrer-Policy", "no-referrer")
+    h.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+                  "style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src "
+                  "'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+    h.end_headers()
+    h.wfile.write(raw)
+
+
 @route("GET", "/signup", signed_in=False)
 def sign_up_form(h):
     h.send_page(mail.sign_up_page({}))
@@ -961,6 +997,10 @@ def email_invite(h):
     b, s, uid = h.body(), h.store, h.user["id"]
     to, fid, role = email_field(b), b.get("folder"), b.get("role")
     settings, folder = s.settings(), None
+    try:                 # how a phone reaches the server, for the link
+        server = api.tidy_address(str(b["server"])) if b.get("server") else ""
+    except ValueError as e:
+        raise ApiError(400, str(e)) from None
     if fid is None:
         admin_only(h)
         role = None
@@ -978,7 +1018,12 @@ def email_invite(h):
         if fid is not None:
             s.bump(fid)
     if not settings.get("host"):
-        return {"sent": False, "code": code, "days": INVITE_DAYS}
+        answer = {"sent": False, "code": code, "days": INVITE_DAYS}
+        if server:
+            subject, words, _ = mail.invitation(h.user["name"], folder, role, server,
+                                                code, INVITE_DAYS)
+            answer.update(subject=subject, words=words)
+        return answer
     send_invite(h, settings, to, folder, role, code, fid)
     return {"sent": True, "days": INVITE_DAYS}
 
@@ -1415,12 +1460,43 @@ def room(h, fid):
     return {}
 
 
+@route("POST", r"/api/folders/(\d+)/ticket")
+def ticket(h, fid):
+    """A link for one file that works for an hour. A browser can't send the
+    secret of the session when it opens a link."""
+    path, s = names.check_path(h.body().get("path")), h.store
+    with s.lock:
+        s.access(h.user["id"], fid)
+        if not s.entry(fid, path):
+            raise ApiError(404, "That file is not there any more.", "no-file")
+        now = time.time()
+        s.tickets = {k: v for k, v in s.tickets.items() if v[3] > now}
+        code = secrets.token_urlsafe(24)
+        s.tickets[code] = (h.user["id"], fid, path, now + 3600)
+    return {"ticket": code}
+
+
+@route("GET", r"/d/([A-Za-z0-9_-]{32})", signed_in=False)
+def ticket_file(h, code):
+    s = h.store
+    with s.lock:
+        uid, fid, path, end = s.tickets.get(code, (0, 0, "", 0))
+        if end < time.time():
+            raise ApiError(404, "This link is too old. Please go back and open the file "
+                                "again.")
+        s.access(uid, fid)                 # they may have been taken out since
+        row = s.entry(fid, path)
+    if not row or row["kind"] != "file":
+        raise ApiError(404, "That file is not there any more.", "no-file")
+    h.send_blob(row["sha"], row["size"], row["path"].split("/")[-1])
+
+
 @route("PUT", r"/api/folders/(\d+)/file")
 def put_file(h, fid):
     path, s = h.path_arg(), h.store
     base, mtime = int(h.number_arg("base")), h.number_arg("mtime")
     size, said = h.body_left, h.headers.get("X-Sha256", "").lower()
-    if not re.fullmatch("[0-9a-f]{64}", said):
+    if said != "none" and not re.fullmatch("[0-9a-f]{64}", said):
         raise ApiError(400, "The check number of the file is missing.")
     if h.headers.get("Content-Length") is None:
         raise ApiError(411, "The size must be sent first.")
@@ -1445,6 +1521,8 @@ def put_file(h, fid):
                 f.write(chunk)
             f.flush()
             os.fsync(f.fileno())
+        if said == "none":          # a phone's browser can't work it out itself
+            said = seen.hexdigest()
         if seen.hexdigest() != said:
             raise ApiError(422, "The file changed while it was being sent.",
                            "changed")

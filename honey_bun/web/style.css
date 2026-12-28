@@ -1,0 +1,23 @@
+/* Honey Bun on phones. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later. */
+:root { color-scheme: light dark; --ink: #1a1a1a; --page: #fff; --line: #767676; --brand: #5a2080; --on: #fff; --bad: #b00020 }
+@media (prefers-color-scheme: dark) { :root { --ink: #f2f2f2; --page: #121212; --line: #9a9a9a; --brand: #d9b3f2; --on: #1a1a1a; --bad: #ff9a9a } }
+* { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100%; font: -apple-system-body; }
+body { font-family: system-ui, sans-serif; line-height: 1.45; margin: 0 auto; max-width: 42rem; color: var(--ink); background: var(--page);
+  padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right)) calc(4rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overflow-wrap: anywhere }
+h1 { font-size: 1.5rem; margin: .8rem 0 } h2 { font-size: 1.2rem; margin: 1.4rem 0 .4rem }
+h1:focus { outline: none }
+nav a { display: inline-flex; align-items: center; min-height: 48px; margin-right: 1.2rem }
+a { color: var(--brand) }
+ul { list-style: none; padding: 0; margin: 0 }
+li { margin: 0 0 .5rem }
+button, .button, input, select { font: inherit; min-height: 48px; width: 100%; border-radius: 8px; border: 2px solid var(--line); padding: .5rem .8rem; color: var(--ink); background: var(--page) }
+button, .button { text-align: left; display: flex; align-items: center; text-decoration: none }
+button.main, .button.main { background: var(--brand); color: var(--on); border-color: var(--brand) }
+input[type=checkbox] { width: 1.6rem; min-height: 1.6rem; vertical-align: middle; margin-right: .6rem }
+label { display: block; margin-top: .9rem } .hint { display: block }
+form button { margin-top: 1rem }
+#say { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); background: var(--brand); color: var(--on) }
+#say:empty { padding: 0 }
+.problem { border: 3px solid var(--bad); padding: .6rem }
+:focus-visible { outline: 3px solid #e07000; outline-offset: 2px }

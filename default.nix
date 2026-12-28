@@ -4,7 +4,7 @@
 let py = pkgs.python3.withPackages (p: [ p.wxpython p.pygobject3 ]);
 in pkgs.stdenv.mkDerivation {
   pname = "honey-bun";
-  version = "1.2.0";
+  version = "1.3.0";
   src = pkgs.lib.fileset.toSource {
     root = ./.;
     fileset = pkgs.lib.fileset.unions [ ./honey_bun ./data ./tests ./LICENSE ./README.md ];

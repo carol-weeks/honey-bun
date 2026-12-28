@@ -32,8 +32,7 @@ sed 's/$/\r/' ../data/GUIDE.txt > "$D/Guide.txt"
 unzip -qj cache/nvda_controllerClient.zip x64/nvdaControllerClient.dll -d "$D/app/honey_bun"
 unzip -qp cache/nvda_controllerClient.zip license.txt > "$D/app/nvdaControllerClient-license.txt"
 
-magick -size 256x256 xc:'#6a2c91' -fill white -gravity center -pointsize 130 -annotate 0 'HB' \
-  -define icon:auto-resize=256,64,48,32,16 build/icon.ico
+magick ../honey_bun/web/icon.png -define icon:auto-resize=256,64,48,32,16 build/icon.ico
 cp build/icon.ico "$D/icon.ico"
 x86_64-w64-mingw32-windres launcher.rc -O coff -o build/launcher.res
 x86_64-w64-mingw32-gcc -O2 -Wall -municode -mwindows -static -o "$D/HoneyBun.exe" launcher.c build/launcher.res

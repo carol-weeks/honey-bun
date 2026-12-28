@@ -101,6 +101,7 @@ class ServerTests(Base):
                           if not signed_in},
                          {"/api/hello", "/api/join", "/api/sign-in",
                           "/api/sign-up", "/signup", "/",
+                          "/app", "/app/([a-z.]*)", "/d/([A-Za-z0-9_-]{32})",
                           "/i/" + server.LINK, "/e/" + server.LINK})
 
     def test_sign_in(self):
@@ -270,6 +271,30 @@ class ServerTests(Base):
         self.store.clean()
         self.assertFalse(os.path.exists(self.store.blob(sha(b"one"))))
         self.assertEqual(self.read(self.josh, fid, "b"), b"two")
+
+    def test_link_for_one_file(self):
+        fid = self.shared()
+        self.put(self.carol, fid, "a b.txt", b"one")
+        self.refused(404, self.dana.post, f"/api/folders/{fid}/ticket", path="a b.txt")
+        code = self.josh.post(f"/api/folders/{fid}/ticket", path="a b.txt")["ticket"]
+
+        def fetch():
+            conn = http.client.HTTPConnection("127.0.0.1",
+                                              self.httpd.server_address[1])
+            conn.request("GET", "/d/" + code)
+            r = conn.getresponse()
+            out = r.status, r.read(), r.headers["Content-Disposition"]
+            conn.close()
+            return out
+        self.assertEqual(fetch(), (200, b"one", "attachment; filename*=UTF-8''a%20b.txt"))
+        self.carol.post(f"/api/folders/{fid}/remove-person", username="josh")
+        self.assertEqual(fetch()[0], 404)
+        self.carol.post(f"/api/folders/{fid}/share", username="josh", role="edit")
+        self.josh.post(f"/api/folders/{fid}/answer", yes=True)
+        self.assertEqual(fetch()[0], 200)
+        uid, f, path, _ = self.store.tickets[code]
+        self.store.tickets[code] = (uid, f, path, time.time() - 1)
+        self.assertEqual(fetch()[0], 404)
 
     def test_administrators(self):
         self.refused(403, self.josh.post, "/api/admin/person", username="carol",
