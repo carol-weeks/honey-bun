@@ -1,0 +1,69 @@
+Honey Bun guide
+
+What it is
+Honey Bun keeps folders that you share with other Sona people. It works on Sona and on Windows. People can only join with an invitation, or when an administrator says yes to their sign up, and there are no public links.
+
+The Honey Bun folder
+On your computer there is a folder called Honey Bun, in your home folder. Inside it is a folder for each shared folder. Anything you put in one of them, change or delete is the same on the server a few seconds later, and then on the computers of everybody in that folder. My Files is only for you, until you share it.
+A new folder that you make inside the Honey Bun folder becomes a folder of its own in Honey Bun. Files that lie loose in the Honey Bun folder, outside of those folders, are not sent anywhere.
+
+The window
+The window has two lists and a status line. Tab moves between them.
+Shared folders: every folder you are in, who is in it, and how much is in it. Invitations are at the top. Press Enter on an invitation to answer it. Press Enter on a folder to go to its files.
+Files: what is in the folder. Enter opens a file or a folder. Backspace goes back up.
+Status: what Honey Bun is doing.
+The Applications key, or Shift F10, opens a menu for the line you are on.
+
+Sharing a folder
+Choose the folder, then press Control Shift S. To share by email, leave the first choice on Somebody by email, and type the email address. Or choose somebody who is on Honey Bun already. Then choose whether they can change files or only look.
+The person gets an email with a link. The page behind the link asks whether they accept or say no. Somebody new makes an account on the same page. Nothing is shared until they accept. The link works once, within 14 days.
+If the server has an email account, it sends the email by itself. If not, your own mail program opens with the email ready, and you press Send.
+Press Control P to hear who is in a folder and who has not answered, to change what somebody may do, to take somebody out, or to take back an invitation.
+
+Inviting somebody without a folder
+An administrator presses Control I and types an email address. The first person on a server is its administrator, and can make others administrators too.
+
+On your phone
+iPhone or iPad: open the address of the server in Safari and choose Open Honey Bun in this browser. To keep it like an app, choose Share, then Add to Home Screen. Android: install the Honey Bun app and type the address of the server.
+On a phone you see your files on the server. The phone does not keep a folder of its own up to date. To save a file on the phone, open it and choose Open or save this file. To send photos and files, open a folder and choose Add files from this phone.
+
+Signing up
+Somebody without an invitation can ask for an account. In the app, choose Sign up at the start. In a web browser, open the address of the server and choose Sign up. An administrator hears about it, and finds it at the top of the shared folders. Press Enter on it to say yes or no. Until then the person can't sign in and sees nothing.
+
+Email and sign up settings
+An administrator finds Email and sign up settings of the server in the Account menu. There you can also choose whether everybody, or only administrators, may bring in new people, and turn signing up off.
+In the Account menu, My email address ties your address to your account. Then you can accept invitations from the email with one press.
+
+Nothing gets lost
+Deleted files can be brought back for 30 days: press Control D in the folder.
+When a file is changed, the earlier version is kept for 30 days: press Control H on the file.
+If two people change the same file at the same time, both files are kept. One of them gets the person's name and the date added to its name.
+What somebody else deletes is moved to your kept files for 30 days. Find them in the File menu, Open the kept files.
+If many files are suddenly gone from your computer, Honey Bun asks you before it deletes them for everybody.
+Deleting a whole shared folder is different: the server does not keep it.
+
+Keys
+Control N: new shared folder
+Control Shift S: share this folder with somebody
+Control P: people in this folder
+Control R: recent activity
+Control D: deleted files
+Control Shift A: add files
+Control Shift N: make a folder here
+Control S: save a copy as
+Control H: earlier versions
+F2: rename
+Delete: delete
+Control E: open the Honey Bun folder on this computer
+Control I: invite somebody to Honey Bun by email
+Control T: what needs my attention
+F5: look for changes now
+F1: this guide
+Control Q: quit, and stop keeping files up to date
+
+Closing the window
+When you close the window, Honey Bun goes on keeping your files up to date. Start Honey Bun again to open the window. Quit stops it.
+
+Who can see your files
+Only you and the people in a folder can see its files in Honey Bun. The person who runs the server keeps the files on that computer, and could read them there, as with most services of this kind. So use a server run by somebody you trust.
+Honey Bun only accepts an address on the internet when it starts with https, so nobody can read along on the way. Inside a home network, http is accepted.

@@ -1,0 +1,3 @@
+{ "name": "Honey Bun", "short_name": "Honey Bun", "description": "Shared folders for Sona people",
+  "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#ffffff", "theme_color": "#5a2080",
+  "icons": [ { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" } ] }

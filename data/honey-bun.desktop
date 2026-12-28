@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Honey Bun
+Comment=Shared folders for Sona people
+Exec=honey-bun
+Icon=folder-publicshare
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=share;files;folders;cloud;storage;

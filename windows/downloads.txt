@@ -1,0 +1,4 @@
+wxpython-4.4.0-cp313-cp313-win_amd64.whl f7cee0224f81aacf832ee46c77c3dc34543a8947aa3d0c9b3cd84c3a26d5e177 https://files.pythonhosted.org/packages/d1/d6/dd0401e59f867cc6da9fd1e8dcbecc60e9194a220def9cb424688251da74/wxpython-4.4.0-cp313-cp313-win_amd64.whl
+certifi-2026.11.20-py3-none-any.whl 7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl
+python-3.13.11-embed-amd64.zip 1ec066fb61ba5e8c73e29e048cd07c26850f74585e3a116005135b31b8004890 https://www.python.org/ftp/python/3.13.11/python-3.13.11-embed-amd64.zip
+nvda_controllerClient.zip 177fe3f2fa92911806939e41f961411ce6f851069b574d15529854f3ed6d1bf8 https://download.nvaccess.org/releases/2025.3.2/nvda_2025.3.2_controllerClient.zip
