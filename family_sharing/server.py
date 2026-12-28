@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The Sona Share server: it keeps the files and says who may see them.
+"""The Family Sharing server: it keeps the files and says who may see them.
 
-Sona Share. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 License: GNU Affero General Public License, version 3 or later.
 
 Python's own web server and SQLite, no other libraries. People can only join
 with an invite code from an administrator, and there are no public links: a
 file can be read only by the people in its folder.
 
-Run:  sona-share-server --port 8490 --data FOLDER
+Run:  family-sharing-server --port 8490 --data FOLDER
 The first account needs the setup code, which is in FOLDER/setup-code.txt.
 """
 import argparse
@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-from sona_share import VERSION, names  # noqa: E402
+from family_sharing import VERSION, names  # noqa: E402
 
 GB = 1000 ** 3
 KEEP_DAYS = 30          # deleted files and earlier versions
@@ -140,7 +140,7 @@ class Store:
         self.changed = threading.Condition(self.lock)
         self.stopping = False
         self.tries = {}
-        self.db = sqlite3.connect(os.path.join(folder, "sona-share.db"),
+        self.db = sqlite3.connect(os.path.join(folder, "family-sharing.db"),
                                   check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -437,7 +437,7 @@ def route(method, pattern, signed_in=True):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "SonaShare"
+    server_version = "FamilySharing"
     sys_version = ""
     timeout = 90
     store = None
@@ -481,8 +481,8 @@ class Handler(BaseHTTPRequestHandler):
                     if answer is not None:
                         self.send_json(200, answer)
                     return
-            raise ApiError(404, "There is nothing here. This is a Sona Share "
-                                "server. Use the Sona Share app to sign in.")
+            raise ApiError(404, "There is nothing here. This is a Family Sharing "
+                                "server. Use the Family Sharing app to sign in.")
         except ApiError as e:
             self.send_json(e.status, {"error": e.message, "code": e.code})
         except names.BadName as e:
@@ -585,7 +585,7 @@ class Handler(BaseHTTPRequestHandler):
 def hello(h):
     with h.store.lock:
         fresh = h.store.one("SELECT 1 FROM users") is None
-    return {"app": "sona-share", "version": VERSION, "new": fresh}
+    return {"app": "family-sharing", "version": VERSION, "new": fresh}
 
 
 @route("POST", "/api/join", signed_in=False)
@@ -609,7 +609,7 @@ def join(h):
         if not good:
             s.failed(who)
             raise ApiError(403, "That code is not right, or it was used already. "
-                                "Ask the person who runs Sona Share for a new one.")
+                                "Ask the person who runs Family Sharing for a new one.")
         uid = s.add_user(username, name, password, first)
         s.db.execute("DELETE FROM invites WHERE code_hash=?", (digest(code),))
         token = s.new_session(uid)
@@ -697,7 +697,7 @@ def people(h):
 # ---------- administrators ----------
 def admin_only(h):
     if not h.user["is_admin"]:
-        raise ApiError(403, "Only an administrator of Sona Share can do that.")
+        raise ApiError(403, "Only an administrator of Family Sharing can do that.")
 
 
 def last_admin_stays(s, uid):
@@ -1129,7 +1129,7 @@ class Server(ThreadingHTTPServer):
 
 def make_server(host, port, folder, behind_proxy=False, quiet=True, **limits):
     store = Store(folder, **limits)
-    handler = type("SonaShareHandler", (Handler,),
+    handler = type("FamilySharingHandler", (Handler,),
                    {"store": store, "behind_proxy": behind_proxy, "quiet": quiet})
     httpd = Server((host, port), handler)
     httpd.store = store
@@ -1137,13 +1137,13 @@ def make_server(host, port, folder, behind_proxy=False, quiet=True, **limits):
 
 
 def main():
-    p = argparse.ArgumentParser(description="The Sona Share server")
+    p = argparse.ArgumentParser(description="The Family Sharing server")
     p.add_argument("--host", default="127.0.0.1",
                    help="use 0.0.0.0 so that other computers can reach it")
     p.add_argument("--port", type=int, default=8490)
     p.add_argument("--data", default=os.path.join(
         os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
-        "sona-share-server"))
+        "family-sharing-server"))
     p.add_argument("--space-gb", type=float, default=10,
                    help="space for each new person")
     p.add_argument("--max-file-gb", type=float, default=20)
@@ -1179,7 +1179,7 @@ def main():
     threading.Thread(target=chores, daemon=True).start()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    print(f"Sona Share server {VERSION} at http://{a.host}:{a.port}/", flush=True)
+    print(f"Family Sharing server {VERSION} at http://{a.host}:{a.port}/", flush=True)
     if os.path.exists(httpd.store.setup_file):
         print(f"The code for the first account is in {httpd.store.setup_file}",
               flush=True)

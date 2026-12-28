@@ -9,9 +9,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 assert os.environ["XDG_RUNTIME_DIR"].startswith("/tmp/"), "not private"
-os.environ["SONA_SHARE_PORT"] = str(20000 + os.getpid() % 20000)
+os.environ["FAMILY_SHARING_PORT"] = str(20000 + os.getpid() % 20000)
 import pyatspi  # noqa: E402
-from sona_share import api, server, system  # noqa: E402
+from family_sharing import api, server, system  # noqa: E402
 
 W, PASSWORD = os.environ["W"], "purple horse battery"
 problems = []
@@ -112,20 +112,20 @@ time.sleep(1)
 
 
 def app():
-    # APP=result/bin/sona-share tests the finished package instead.
+    # APP=result/bin/family-sharing tests the finished package instead.
     built = os.environ.get("APP")
     return subprocess.Popen([built] if built else [
-        sys.executable, os.path.join(HERE, "..", "sona_share", "__main__.py")])
+        sys.executable, os.path.join(HERE, "..", "family_sharing", "__main__.py")])
 
 
 def first():
     """The very first start, on a new computer: set up everything by keys."""
     p = app()
-    window("Sona Share")
+    window("Family Sharing")
     until("the welcome", lambda: has("Join with an invite code"))
     check_names()
     key("Down", "Down", "Return")
-    window("Set up Sona Share")
+    window("Set up Family Sharing")
     check_names()
     for words in ("Carol", "carol", PASSWORD, PASSWORD):
         type_words(words)
@@ -146,7 +146,7 @@ def first():
     key("ctrl+i")
     until("an invite code", lambda: has("Invite code: "))
     key("Escape")
-    root = os.path.join(os.environ["HOME"], "Sona Share", "My Files")
+    root = os.path.join(os.environ["HOME"], "Family Sharing", "My Files")
     until("the folder", lambda: os.path.isdir(root))
     with open(os.path.join(root, "hello.txt"), "w") as f:
         f.write("hello")
@@ -175,7 +175,7 @@ def daily():
                           "username": "carol", "start_with_computer": False,
                           "told_closing": True})
     p = app()
-    window("Sona Share")
+    window("Family Sharing")
     until("the folders", lambda: has("My Files, only you can see it"))
     check_names()
     key("ctrl+n")
@@ -203,7 +203,7 @@ def daily():
     josh.upload(fid, "Letters/note.txt", note, 0)
     until("news said", lambda: spoken("Josh added Letters/note.txt, in Family."))
     until("on this computer", lambda: os.path.exists(os.path.join(
-        os.environ["HOME"], "Sona Share", "Family", "Letters", "note.txt")))
+        os.environ["HOME"], "Family Sharing", "Family", "Letters", "note.txt")))
     until("in the list", lambda: has("Letters, folder, 1 file"))
     # From the folders to the files, into Letters, and open the note.
     key("Home", "Return")
@@ -256,7 +256,7 @@ def daily():
     assert p.poll() is None
     second = app()
     second.wait(10)
-    window("Sona Share")
+    window("Family Sharing")
     key("ctrl+q")
     until("the end", lambda: p.poll() is not None)
     httpd.shutdown()
@@ -265,6 +265,8 @@ def daily():
 try:
     {"first": first, "daily": daily}[sys.argv[1]]()
 finally:
+    if sys.argv[1] == "first" and system.server_running():
+        system.stop_server()            # also when the test failed
     wm.terminate()
 if problems:
     print(json.dumps(sorted(set(problems)), indent=1))

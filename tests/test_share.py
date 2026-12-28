@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Tests of the Sona Share server and the syncing, with pretend people, a real
+"""Tests of the Family Sharing server and the syncing, with pretend people, a real
 server on this computer only, and private folders.
 
-Sona Share. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 """
 import hashlib
 import http.client
@@ -16,7 +16,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from sona_share import api, names, server, sync  # noqa: E402
+from family_sharing import api, names, server, sync  # noqa: E402
 
 PASSWORD = "purple horse battery"
 
@@ -27,7 +27,7 @@ def sha(data):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sona-share-test-")
+        self.tmp = tempfile.mkdtemp(prefix="family-sharing-test-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.httpd = server.make_server("127.0.0.1", 0, os.path.join(self.tmp, "srv"),
                                         space=5_000_000, reserve=0,
@@ -298,8 +298,8 @@ class ServerTests(Base):
 
     def test_private_on_disk(self):
         self.assertEqual(stat.S_IMODE(os.stat(self.store.folder).st_mode), 0o700)
-        raw = open(os.path.join(self.store.folder, "sona-share.db"), "rb").read()
-        wal = os.path.join(self.store.folder, "sona-share.db-wal")
+        raw = open(os.path.join(self.store.folder, "family-sharing.db"), "rb").read()
+        wal = os.path.join(self.store.folder, "family-sharing.db-wal")
         raw += open(wal, "rb").read() if os.path.exists(wal) else b""
         self.assertNotIn(self.carol.token.encode(), raw)
         self.assertNotIn(PASSWORD.encode(), raw)
@@ -329,7 +329,7 @@ class SyncTests(Base):
 
     def computer(self, client, name, tag=""):
         news = self.news.setdefault(name + tag, [])
-        s = sync.Sync(client, os.path.join(self.tmp, name + tag, "Sona Share"),
+        s = sync.Sync(client, os.path.join(self.tmp, name + tag, "Family Sharing"),
                       os.path.join(self.tmp, name + tag, "data"), name,
                       on_news=news.extend)
         self.addCleanup(s.stop)
@@ -558,7 +558,7 @@ class SyncTests(Base):
         self.shared()
         self.go()
         base = os.path.join(self.b.root, "Family")
-        for bad in ("../../x", "/tmp/x", "a/../../x", ".sona-share-folder"):
+        for bad in ("../../x", "/tmp/x", "a/../../x", ".family-sharing-folder"):
             self.assertRaises(names.BadName, self.b.target, base, bad)
         os.symlink(self.tmp, os.path.join(base, "out"))
         self.write(self.a, "Family/out/x.txt", b"evil")
@@ -582,7 +582,7 @@ class SyncTests(Base):
         self.go(s, tidy=False)
         self.assertNotIn("Diary", [f["name"] for f in
                                    self.josh.get("/api/folders")["folders"]])
-        self.assertTrue(any("another Sona Share account" in p for p in s.problems))
+        self.assertTrue(any("another Family Sharing account" in p for p in s.problems))
 
     def test_second_computer_of_the_same_person(self):
         self.write(self.a, "Diary/a.txt", b"private")

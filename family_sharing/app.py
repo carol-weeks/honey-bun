@@ -1,6 +1,6 @@
-"""The Sona Share window, for Sona and for Windows.
+"""The Family Sharing window, for Sona and for Windows.
 
-Sona Share. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 License: GNU Affero General Public License, version 3 or later.
 
 Only ordinary system controls are used, and every one has a name, so Linda,
@@ -189,7 +189,7 @@ class ListWindow(wx.Dialog):
 
 class Window(wx.Frame):
     def __init__(self, only_one, background):
-        super().__init__(None, title="Sona Share", size=(900, 640))
+        super().__init__(None, title="Family Sharing", size=(900, 640))
         self.only_one = only_one
         self.settings = system.load_settings()
         self.client = self.sync = None
@@ -255,15 +255,15 @@ class Window(wx.Frame):
         bar, self.more_items = wx.MenuBar(), []
         for title, items in (
                 ("&File", [*self.file_items, None,
-                           ("O&pen the Sona Share folder on this computer\tCtrl+E",
+                           ("O&pen the Family Sharing folder on this computer\tCtrl+E",
                             self.open_root),
                            ("Open the kept fi&les", self.open_kept), None,
                            ("&Quit, and stop keeping files up to date\tCtrl+Q",
                             self.quit)]),
                 ("&Sharing", self.sharing_items),
                 ("&Account", [
-                    ("&Invite somebody to Sona Share\tCtrl+I", self.invite),
-                    ("&People on Sona Share", self.people_all), None,
+                    ("&Invite somebody to Family Sharing\tCtrl+I", self.invite),
+                    ("&People on Family Sharing", self.people_all), None,
                     ("My &space", self.my_space),
                     ("&Change my password", self.change_password),
                     ("Sign &out", self.sign_out),
@@ -272,9 +272,9 @@ class Window(wx.Frame):
                     ("&Look for changes now\tF5", self.look_now),
                     ("What needs my &attention\tCtrl+T", self.show_problems),
                     ("&Settings", self.change_settings),
-                    ("The Sona Share se&rver on this computer", self.home_server)]),
+                    ("The Family Sharing se&rver on this computer", self.home_server)]),
                 ("&Help", [("&Guide\tF1", self.guide),
-                           ("&About Sona Share", self.about)])):
+                           ("&About Family Sharing", self.about)])):
             bar.Append(self.menu(items), title)
             self.more_items.append(items)
         self.SetMenuBar(bar)
@@ -340,10 +340,10 @@ class Window(wx.Frame):
             return
         if not self.settings.get("told_closing"):
             self.set(told_closing=True)
-            wx.MessageBox("Sona Share keeps your files up to date while its window is "
-                          "closed. Start Sona Share again to open the window. To stop "
+            wx.MessageBox("Family Sharing keeps your files up to date while its window is "
+                          "closed. Start Family Sharing again to open the window. To stop "
                           "it, choose Quit in the File menu, or press Control Q.",
-                          "Sona Share", wx.OK, self)
+                          "Family Sharing", wx.OK, self)
         self.Hide()
 
     def quit(self):
@@ -371,11 +371,11 @@ class Window(wx.Frame):
         if sound and self.settings.get("sounds", True):
             system.play(sound)
 
-    def message(self, words, title="Sona Share", icon=wx.ICON_INFORMATION):
+    def message(self, words, title="Family Sharing", icon=wx.ICON_INFORMATION):
         wx.MessageBox(words, title, wx.OK | icon, self)
 
     def sure(self, question, yes, no="Cancel"):
-        with wx.MessageDialog(self, question, "Sona Share", wx.YES_NO | wx.NO_DEFAULT
+        with wx.MessageDialog(self, question, "Family Sharing", wx.YES_NO | wx.NO_DEFAULT
                               | wx.ICON_QUESTION) as d:
             d.SetYesNoLabels("&" + yes, "&" + no)
             return d.ShowModal() == wx.ID_YES
@@ -434,9 +434,9 @@ class Window(wx.Frame):
         self.do(work, lambda _: self.signed_in(), "Connecting.")
 
     def welcome(self):
-        v = Form(self, "Welcome to Sona Share", [("choice", "&What would you like to do", [
+        v = Form(self, "Welcome to Family Sharing", [("choice", "&What would you like to do", [
             "Sign in", "Join with an invite code",
-            "Set up Sona Share on this computer, to keep the files here"], 0)]).ask()
+            "Set up Family Sharing on this computer, to keep the files here"], 0)]).ask()
         if not v:
             self.status.SetValue("You are not signed in. To sign in, press F5.")
             return
@@ -444,7 +444,7 @@ class Window(wx.Frame):
 
     def ask_sign_in(self, start=None):
         start = start or {}
-        v = Form(self, "Sign in to Sona Share", [
+        v = Form(self, "Sign in to Family Sharing", [
             ("address", "Address of the &server", "text",
              start.get("address", self.settings.get("address", ""))),
             ("username", "&User name", "text",
@@ -479,11 +479,11 @@ class Window(wx.Frame):
 
     def ask_join(self, start=None):
         start = start or {}
-        v = Form(self, "Join Sona Share", [
+        v = Form(self, "Join Family Sharing", [
             ("address", "Address of the &server", "text", start.get("address", "")),
             ("code", "&Invite code", "text", start.get("code", "")),
             *self.account_fields(start)],
-            "Sona Share is only for people with an invitation. The person who invited "
+            "Family Sharing is only for people with an invitation. The person who invited "
             "you has the address and the code.", "Join", self.check_account).ask()
         if not v:
             return self.welcome()
@@ -500,7 +500,7 @@ class Window(wx.Frame):
 
     def ask_setup(self, start=None):
         start = start or {}
-        v = Form(self, "Set up Sona Share on this computer", [
+        v = Form(self, "Set up Family Sharing on this computer", [
             *self.account_fields(start),
             ("reach", "&Who can connect", ["Only this computer",
                                            "Other computers in my home network too"],
@@ -516,7 +516,7 @@ class Window(wx.Frame):
                 raise OSError(0, "The server did not start")
             code = system.setup_code()
             if not code:
-                raise ValueError("Sona Share is set up on this computer already. "
+                raise ValueError("Family Sharing is set up on this computer already. "
                                  "Please choose Sign in, with the address "
                                  f"localhost:{system.SERVER_PORT}.")
             c = self.join(f"localhost:{system.SERVER_PORT}", code, v)
@@ -528,7 +528,7 @@ class Window(wx.Frame):
         self.settings.update(address=client.address, token=client.token)
         if "start_with_computer" not in self.settings:
             self.settings["start_with_computer"] = self.sure(
-                "Should Sona Share start by itself when you turn on the computer, so "
+                "Should Family Sharing start by itself when you turn on the computer, so "
                 "that your files are always up to date?", "Yes, start by itself", "No")
             system.start_with_computer(self.settings["start_with_computer"])
         system.save_settings(self.settings)
@@ -547,7 +547,7 @@ class Window(wx.Frame):
             self.set(username=me["username"], name=me["name"])
             self.start_sync()
             if new:
-                self.message(f"Welcome, {me['name']}. Your folder is called Sona Share, "
+                self.message(f"Welcome, {me['name']}. Your folder is called Family Sharing, "
                              "and it is in your home folder. What you put in the "
                              "folders inside it is kept up to date by itself. Nobody "
                              "else can see a folder until you share it. For help, "
@@ -566,7 +566,7 @@ class Window(wx.Frame):
         os.makedirs(data, mode=0o700, exist_ok=True)
         self.sync = sync.Sync(
             self.client, s.get("root") or os.path.expanduser(
-                os.path.join("~", "Sona Share")),
+                os.path.join("~", "Family Sharing")),
             data, s.get("name", "me"),
             lambda words, busy: wx.CallAfter(self.on_status, words, busy),
             lambda items: wx.CallAfter(self.on_news, items))
@@ -592,7 +592,7 @@ class Window(wx.Frame):
 
     def sign_out(self):
         if not self.client or not self.sure(
-                "Sign out? The files in your Sona Share folder stay on this computer, "
+                "Sign out? The files in your Family Sharing folder stay on this computer, "
                 "but are not kept up to date.", "Sign out"):
             return
         client = self.client
@@ -813,7 +813,7 @@ class Window(wx.Frame):
         if path:
             return self.do(lambda: system.open_path(path), None, f"Opening {name}.")
         fid, client = self.open_id, self.client
-        folder = tempfile.mkdtemp(prefix="sona-share-")
+        folder = tempfile.mkdtemp(prefix="family-sharing-")
         self.opened.append(folder)
 
         def work():
@@ -879,7 +879,7 @@ class Window(wx.Frame):
         r = self.chosen_file()
         if not r or r["kind"] == "dir":
             return r and self.message("Please choose one file. Whole folders are in the "
-                                      "Sona Share folder on this computer.")
+                                      "Family Sharing folder on this computer.")
         name = r["path"].split("/")[-1]
         with wx.FileDialog(self, "Save a copy", defaultFile=name,
                            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as d:
@@ -1027,9 +1027,9 @@ class Window(wx.Frame):
             others = [p for p in data["people"] if p["username"] not in inside]
             if not others:
                 more = ("You can invite somebody with Control I." if
-                        self.me.get("admin") else "The person who runs Sona Share can "
+                        self.me.get("admin") else "The person who runs Family Sharing can "
                         "invite more people.")
-                return self.message("Everybody on Sona Share is in this folder "
+                return self.message("Everybody on Family Sharing is in this folder "
                                     f"already. {more}")
             v = Form(self, "Share " + f["name"], [
                 ("who", "Share &with", [f"{p['name']}, user name {p['username']}"
@@ -1159,9 +1159,9 @@ class Window(wx.Frame):
                 note = ("\n\nThis address works only in your home network."
                         if everywhere else
                         "\n\nRight now only this computer can connect. To let in other "
-                        "computers in your home, go to the Tools menu, The Sona Share "
+                        "computers in your home, go to the Tools menu, The Family Sharing "
                         "server on this computer.")
-            words = (f"You are invited to Sona Share.\nAddress of the server: {address}\n"
+            words = (f"You are invited to Family Sharing.\nAddress of the server: {address}\n"
                      f"Invite code: {data['code']}\nThe code works once, within "
                      f"{data['days']} days.")
             with wx.MessageDialog(self, words + note, "Invitation",
@@ -1214,7 +1214,7 @@ class Window(wx.Frame):
                     act("admin", "{name} is an administrator now.",
                         "Make {name} an administrator, who can invite and remove "
                         "people?")(i)
-            ListWindow(self, "People on Sona Share", "&People", [
+            ListWindow(self, "People on Family Sharing", "&People", [
                 f"{p['name']}, user name {p['username']}"
                 + (", you" if p["you"] else "")
                 + (", administrator" if p["admin"] else "") for p in people],
@@ -1224,7 +1224,7 @@ class Window(wx.Frame):
                  ("Change the &space", space),
                  ("&Administrator, yes or no", admin),
                  ("&Remove", act(
-                     "remove", "{name} is removed.", "Remove {name} from Sona Share? "
+                     "remove", "{name} is removed.", "Remove {name} from Family Sharing? "
                      "The folders they own are deleted for everybody."))]
                 if self.me.get("admin") else []).show()
         self.do(lambda: client.get("/api/people"), then)
@@ -1305,7 +1305,7 @@ class Window(wx.Frame):
     def home_server(self):
         mode = self.settings.get("home_server")
         if not mode:
-            return self.message("The Sona Share server does not run on this computer. "
+            return self.message("The Family Sharing server does not run on this computer. "
                                 "Your files are kept on the server at "
                                 f"{self.settings.get('address', 'another place')}.")
         v = Form(self, "The server on this computer", [
@@ -1327,7 +1327,7 @@ class Window(wx.Frame):
 
         def then(_):
             self.set(home_server=("here", "everywhere", "here")[v["reach"]])
-            self.tell("The server is stopped. It starts again with Sona Share."
+            self.tell("The server is stopped. It starts again with Family Sharing."
                       if v["reach"] == 2 else "The server is running.", "done")
             self.look_now(quiet=True)
         self.do(work, then, "Working on the server.")
@@ -1338,7 +1338,7 @@ class Window(wx.Frame):
                 words = f.read()
         except OSError:
             words = "The guide is missing."
-        with wx.Dialog(self, title="Sona Share guide",
+        with wx.Dialog(self, title="Family Sharing guide",
                        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) as d:
             s = wx.BoxSizer(wx.VERTICAL)
             s.Add(wx.StaticText(d, label="&Guide"), 0, wx.ALL, 8)
@@ -1353,11 +1353,11 @@ class Window(wx.Frame):
             d.ShowModal()
 
     def about(self):
-        self.message(f"Sona Share {VERSION}. Shared folders for Sona people, on Sona and "
+        self.message(f"Family Sharing {VERSION}. Shared folders for Sona people, on Sona and "
                      "on Windows.\nCopyright 2026 Carol and Josh (jhdrummer3).\nFree "
                      "software under the GNU Affero General Public License, version 3 "
-                     "or later. The source is at github.com/sona-groop/sona-share.",
-                     "About Sona Share")
+                     "or later. The source is at github.com/sona-groop/family-sharing.",
+                     "About Family Sharing")
 
 
 def main():
@@ -1366,7 +1366,7 @@ def main():
         only_one.ask_to_show()
         return
     app = wx.App()
-    app.SetAppName("sona-share")
+    app.SetAppName("family-sharing")
     window = Window(only_one, "--background" in sys.argv)
     app.SetTopWindow(window)
     app.MainLoop()

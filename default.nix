@@ -1,13 +1,13 @@
-# Sona Share: the app and the server.
+# Family Sharing: the app and the server.
 # Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 { pkgs ? import <nixpkgs> { } }:
 let py = pkgs.python3.withPackages (p: [ p.wxpython p.pygobject3 ]);
 in pkgs.stdenv.mkDerivation {
-  pname = "sona-share";
+  pname = "family-sharing";
   version = "1.0.0";
   src = pkgs.lib.fileset.toSource {
     root = ./.;
-    fileset = pkgs.lib.fileset.unions [ ./sona_share ./data ./tests ./LICENSE ./README.md ];
+    fileset = pkgs.lib.fileset.unions [ ./family_sharing ./data ./tests ./LICENSE ./README.md ];
   };
   nativeBuildInputs = [ pkgs.wrapGAppsHook3 pkgs.gobject-introspection ];
   buildInputs = [ pkgs.gtk3 py ];
@@ -18,27 +18,27 @@ in pkgs.stdenv.mkDerivation {
     PATH=${py}/bin:$PATH tests/run.sh
   '';
   installPhase = ''
-    lib=$out/lib/sona-share
+    lib=$out/lib/family-sharing
     mkdir -p $lib $out/bin
-    cp -r sona_share data $lib/
+    cp -r family_sharing data $lib/
     find $lib -name __pycache__ -prune -exec rm -r {} +
-    install -Dm644 data/sona-share.desktop $out/share/applications/sona-share.desktop
-    install -Dm644 LICENSE $out/share/doc/sona-share/LICENSE
-    makeWrapper ${py}/bin/python3 $out/bin/sona-share-server \
-      --add-flags $lib/sona_share/server.py
+    install -Dm644 data/family-sharing.desktop $out/share/applications/family-sharing.desktop
+    install -Dm644 LICENSE $out/share/doc/family-sharing/LICENSE
+    makeWrapper ${py}/bin/python3 $out/bin/family-sharing-server \
+      --add-flags $lib/family_sharing/server.py
   '';
   dontWrapGApps = true;
   postFixup = ''
-    makeWrapper ${py}/bin/python3 $out/bin/sona-share \
-      --add-flags $out/lib/sona-share/sona_share/__main__.py \
-      --set SONA_SHARE_COMMAND $out/bin/sona-share \
+    makeWrapper ${py}/bin/python3 $out/bin/family-sharing \
+      --add-flags $out/lib/family-sharing/family_sharing/__main__.py \
+      --set FAMILY_SHARING_COMMAND $out/bin/family-sharing \
       "''${gappsWrapperArgs[@]}" \
       --suffix PATH : ${pkgs.lib.makeBinPath [ pkgs.speechd pkgs.pipewire pkgs.xdg-utils ]}
   '';
   meta = {
     description = "Shared folders for Sona people, made for screen readers";
-    homepage = "https://github.com/sona-groop/sona-share";
+    homepage = "https://github.com/sona-groop/family-sharing";
     license = pkgs.lib.licenses.agpl3Plus;
-    mainProgram = "sona-share";
+    mainProgram = "family-sharing";
   };
 }

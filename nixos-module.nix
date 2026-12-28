@@ -1,33 +1,33 @@
-# NixOS service for the Sona Share server.
-# Sona Share. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0.
+# NixOS service for the Family Sharing server.
+# Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0.
 { config, lib, pkgs, ... }:
-let cfg = config.services.sona-share;
+let cfg = config.services.family-sharing;
 in {
-  options.services.sona-share = {
-    enable = lib.mkEnableOption "the Sona Share server";
+  options.services.family-sharing = {
+    enable = lib.mkEnableOption "the Family Sharing server";
     package = lib.mkOption {
       type = lib.types.package;
-      description = "The Sona Share package (default.nix in its repository).";
+      description = "The Family Sharing package (default.nix in its repository).";
     };
     port = lib.mkOption { type = lib.types.port; default = 8490; };
     domain = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "share.sonalinux.com";
-      description = "If set, nginx serves Sona Share here with HTTPS (Let's Encrypt).";
+      description = "If set, nginx serves Family Sharing here with HTTPS (Let's Encrypt).";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    systemd.services.sona-share = {
-      description = "Sona Share server";
+    systemd.services.family-sharing = {
+      description = "Family Sharing server";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
       serviceConfig = {
-        ExecStart = "${cfg.package}/bin/sona-share-server --host 127.0.0.1 "
-          + "--port ${toString cfg.port} --data /var/lib/sona-share --behind-proxy --quiet";
+        ExecStart = "${cfg.package}/bin/family-sharing-server --host 127.0.0.1 "
+          + "--port ${toString cfg.port} --data /var/lib/family-sharing --behind-proxy --quiet";
         DynamicUser = true;
-        StateDirectory = "sona-share";
+        StateDirectory = "family-sharing";
         Restart = "on-failure";
         NoNewPrivileges = true;
         ProtectSystem = "strict";

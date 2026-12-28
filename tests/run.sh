@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs all tests, in groups side by side. Any arguments name the groups to run.
-# Sona Share. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+# Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 cd "$(dirname "$0")/.." || exit 1
 logs=$(mktemp -d) || exit 1
 groups=("$@")

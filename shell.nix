@@ -1,4 +1,4 @@
-# Everything to work on Sona Share and test it on a hidden screen.
+# Everything to work on Family Sharing and test it on a hidden screen.
 { pkgs ? import <nixpkgs> { } }:
 pkgs.mkShell {
   packages = [

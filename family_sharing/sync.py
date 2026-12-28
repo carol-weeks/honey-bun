@@ -1,6 +1,6 @@
-"""Keeps the Sona Share folder on this computer the same as on the server.
+"""Keeps the Family Sharing folder on this computer the same as on the server.
 
-Sona Share. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 
 For every file there are three facts: what is on this computer, what is on the
 server, and what both had the last time they were the same. From those three it
@@ -130,7 +130,7 @@ class Sync:
     def write_marker(self, path, fid):
         with open(os.path.join(path, names.MARKER), "w", encoding="utf-8") as f:
             json.dump({"server": self.client.address, "id": fid, "about":
-                       "Sona Share uses this file to know the folder. "
+                       "Family Sharing uses this file to know the folder. "
                        "Please leave it here."}, f)
 
     def free_name(self, name, other=""):
@@ -202,7 +202,7 @@ class Sync:
             marked = dirs[name]
             if marked not in there and os.path.exists(
                     os.path.join(self.root, name, names.MARKER)):
-                self.problem(f"The folder {name} belongs to another Sona Share "
+                self.problem(f"The folder {name} belongs to another Family Sharing "
                              "account or server, so it is left alone.")
                 continue
             same = [f for f in folders if f["id"] == marked and marked not in rows
@@ -684,7 +684,7 @@ class Sync:
                     return
                 pause = 60
             except (OSError, sqlite3.Error, names.BadName, KeyError, TypeError) as e:
-                self.on_status("Sona Share could not look at the folder: "
+                self.on_status("Family Sharing could not look at the folder: "
                                f"{e}. Trying again soon.", False)
                 pause = 30
             self.wake.wait(pause)

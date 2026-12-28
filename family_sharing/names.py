@@ -3,14 +3,14 @@
 Every name has to work on Sona and on Windows, and a path may never lead out
 of its shared folder.
 
-Sona Share. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 """
 import unicodedata
 
 BAD = '<>:"|?*\\'
 RESERVED = {"con", "prn", "aux", "nul"} | {
     f"{n}{i}" for n in ("com", "lpt") for i in range(1, 10)}
-MARKER = ".sona-share-folder"          # says which shared folder this is
+MARKER = ".family-sharing-folder"          # says which shared folder this is
 PART = ".sona-part"                    # a download that is not finished
 
 

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Sona Share
+Name=Family Sharing
 Comment=Shared folders for Sona people
-Exec=sona-share
+Exec=family-sharing
 Icon=folder-publicshare
 Terminal=false
 Categories=Network;FileTransfer;
