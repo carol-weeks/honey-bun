@@ -1,8 +1,10 @@
 """Uses the Android app on an emulator that is running already, with TalkBack on, and
 reads what TalkBack says. Usage: ADB=path/to/adb python3 tests/android_test.py SERIAL APK
 Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later."""
+import atexit
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +20,7 @@ APP, PASSWORD = "org.sona.honeybun", "purplehorsebattery"
 PICS = os.environ.get("PICTURES")
 TALKBACK = "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
 tmp = tempfile.mkdtemp(prefix="honey-bun-android-")
+atexit.register(shutil.rmtree, tmp, ignore_errors=True)
 httpd = server.make_server("127.0.0.1", 0, tmp + "/srv", reserve=0)
 port = httpd.server_address[1]
 threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -30,6 +33,18 @@ def adb(*a, text=True):
 
 def shell(line):
     return adb("shell", line)
+
+
+seen_log = 0
+
+
+def log(fresh=False):
+    """What the phone wrote since the last fresh start. (Clearing the log can hang.)"""
+    global seen_log
+    lines = adb("logcat", "-d").splitlines()
+    if fresh:
+        seen_log = len(lines)
+    return "\n".join(lines[seen_log:])
 
 
 def nodes():
@@ -69,9 +84,41 @@ def find(pattern, kind="", tries=15):
 
 
 def talkback(on):
-    shell("settings put secure enabled_accessibility_services " + (TALKBACK if on else "''"))
-    shell("settings put secure accessibility_enabled " + str(int(on)))
-    time.sleep(3 if on else 1)
+    """TalkBack writes what it says to the phone's log when its log level says so."""
+    package = TALKBACK.split("/")[0]
+    prefs = f"/data/user_de/0/{package}/shared_prefs/{package}_preferences.xml"
+
+    def switch(on):
+        shell("settings put secure enabled_accessibility_services " + (TALKBACK if on else "''"))
+        shell("settings put secure accessibility_enabled " + str(int(on)))
+        time.sleep(1)
+
+    if not on:
+        return switch(False)
+    shell(f"pm grant {package} android.permission.POST_NOTIFICATIONS")
+    for _ in range(4):
+        log(fresh=True)
+        switch(True)
+        for _ in range(12):       # the very first start is slow
+            time.sleep(1)
+            if any("TalkBack on" in x for x in heard()):
+                return time.sleep(2)
+        switch(False)
+        shell(f"am force-stop {package}")
+        if "pref_log_level" not in shell(f"cat {prefs}"):
+            shell(f"sed -i 's|</map>|<string name=\"pref_log_level\">2</string></map>|' {prefs}")
+    raise SystemExit("FAILED: TalkBack does not start. " + shell(f"ls -l {prefs}"))
+
+
+def heard():
+    return re.findall(r'Speaking fragment text="(.*?)", utteranceId', log())
+
+
+def key(*codes):
+    """Presses keys on the phone's own keyboard. (TalkBack does not get those from "input".)"""
+    line = "".join(f"sendevent {KEYBOARD} 1 {c} {v}; sendevent {KEYBOARD} 0 0 0; "
+                   for v, cs in ((1, codes), (0, codes[::-1])) for c in cs)
+    shell(line)
 
 
 def tap(pattern, kind=""):
@@ -111,11 +158,17 @@ with open(note, "w") as f:
     f.write("hello from Carol")
 carol.upload(fid, "note.txt", note, 0)
 
+adb("root")
+time.sleep(1)
+adb("wait-for-device")
+shell("for s in window_animation_scale transition_animation_scale animator_duration_scale; "
+      "do settings put global $s 0; done")
+KEYBOARD = re.findall(r"(/dev/input/event\d+)\n +name: +\"qwerty2\"", shell("getevent -pl"))[0]
 adb("uninstall", APP)
 adb("reverse", f"tcp:{port}", f"tcp:{port}")
 shell("rm -f /sdcard/Download/note.txt /sdcard/Download/phone.txt")
 shell("echo from-the-phone > /sdcard/Download/phone.txt")
-adb("logcat", "-c")
+log(fresh=True)
 ok("installs", "Success" in adb("install", "-r", APK))
 shell(f"am start -W -n {APP}/.MainActivity")
 find("Address of the server")
@@ -143,34 +196,31 @@ ok("signs in, and shows the invitation")
 if PICS:
     open(PICS + "/android.png", "wb").write(adb("exec-out", "screencap", "-p", text=False))
 
-# With TalkBack: what does it say?
-shell("setprop log.tag.talkback VERBOSE")
+# With TalkBack: what does it say? The app is opened with TalkBack on already.
+shell("am force-stop " + APP)
 talkback(True)
-if any("notification" in words(n).lower() and "allow" in words(n).lower() for n in nodes()):
-    shell("pm grant com.google.android.marvin.talkback android.permission.POST_NOTIFICATIONS")
-    shell("input keyevent 4")
-    shell(f"am start -W -n {APP}/.MainActivity")
-adb("logcat", "-c")
-heard = ""
-for _ in range(12):           # Alt and the right arrow go to the next thing
-    shell("input keycombination 57 22")
-    time.sleep(0.7)
-    heard = "\n".join(re.findall(r"[Ss]peak.*", adb("logcat", "-d")))
-    if "Invitation: Carol" in heard and "New shared folder" in heard:
-        break
-print("TalkBack lines:", len(heard.splitlines()))
-ok("TalkBack reads the invitation", "Invitation: Carol wants to share Family with you" in heard)
-josh.post("/api/folders", name="Zoo")
-adb("logcat", "-c")
+log(fresh=True)
+shell(f"am start -W -n {APP}/.MainActivity")
+time.sleep(4)
+for _ in range(9):            # Alt and the right arrow go to the next thing
+    key(56, 106)
+    time.sleep(1)
+said = heard()
+print("TalkBack said:", " | ".join(said))
+ok("TalkBack reads the invitation",
+   any("Invitation: Carol wants to share Family with you" in x for x in said))
+ok("TalkBack reads the button", any("New shared folder" in x for x in said))
+log(fresh=True)
 carol.post(f"/api/folders/{carol.post('/api/folders', name='Songs')['id']}/share",
            username="josh", role="view")
 for _ in range(16):
     time.sleep(0.5)
-    heard = "\n".join(re.findall(r"[Ss]peak.*", adb("logcat", "-d")))
-    if "share Songs with you. It is in Shared folders" in heard:
+    said = heard()
+    if any("share Songs with you. It is in Shared folders" in x for x in said):
         break
+print("TalkBack said:", " | ".join(said))
 ok("TalkBack says a new invitation by itself",
-   "share Songs with you. It is in Shared folders" in heard)
+   any("share Songs with you. It is in Shared folders" in x for x in said))
 talkback(False)
 
 shell(f"am start -W -n {APP}/.MainActivity")
@@ -202,8 +252,8 @@ ok("is still signed in after a new start")
 shell("input keyevent 4")
 find("Change the address of the server")
 ok("Back at the start asks what to do")
-log = adb("logcat", "-d")
-bad = [x for x in log.splitlines() if "FATAL EXCEPTION" in x or "Uncaught" in x]
+bad = [x for x in adb("logcat", "-d", "-b", "crash").splitlines() if "Process: " + APP in x]
+bad += [x for x in adb("logcat", "-d").splitlines() if " chromium: " in x and "Uncaught" in x]
 ok("no crashes " + " ".join(bad), not bad)
 adb("reverse", "--remove-all")
 adb("uninstall", APP)
