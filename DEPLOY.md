@@ -1,0 +1,32 @@
+# Running a Sona Share server on the internet
+
+You need a computer that is always on, a name such as share.sonalinux.com that points to it, and enough disk space. Each new person gets 10 GB unless you change that.
+
+## On NixOS
+
+    { pkgs, ... }:
+    let sona-share = import (builtins.fetchTarball "https://github.com/sona-groop/sona-share/archive/main.tar.gz") { inherit pkgs; };
+    in {
+      imports = [ ./nixos-module.nix ];          # from this repository
+      services.sona-share = {
+        enable = true;
+        package = sona-share;
+        domain = "share.sonalinux.com";
+      };
+      security.acme.acceptTerms = true;
+      security.acme.defaults.email = "you@example.org";
+      networking.firewall.allowedTCPPorts = [ 80 443 ];
+    }
+
+This also sets up nginx with https, which the app insists on for internet addresses.
+
+## The first account
+
+Read the setup code on the server: `sudo cat /var/lib/private/sona-share/setup-code.txt`. In the app choose "Join with an invite code", type the address and that code. This first person is the administrator, who invites the others with Control I.
+
+## Good to know
+
+- Everything is in one folder, /var/lib/sona-share: `sona-share.db` and `blobs`. Back up both together, with the server stopped.
+- `sona-share-server --help` lists the settings: space for each person, the biggest file, and how much of the disk always stays free.
+- `--behind-proxy` may only be used when a web server such as nginx is in front, because it believes the address that one passes on.
+- Whoever runs the server can read the files. Tell people so.

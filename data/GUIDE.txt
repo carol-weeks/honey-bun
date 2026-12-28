@@ -1,0 +1,56 @@
+Sona Share guide
+
+What it is
+Sona Share keeps folders that you share with other Sona people. It works on Sona and on Windows. People can only join with an invite code, and there are no public links.
+
+The Sona Share folder
+On your computer there is a folder called Sona Share, in your home folder. Inside it is a folder for each shared folder. Anything you put in one of them, change or delete is the same on the server a few seconds later, and then on the computers of everybody in that folder. My Files is only for you, until you share it.
+A new folder that you make inside the Sona Share folder becomes a folder of its own in Sona Share. Files that lie loose in the Sona Share folder, outside of those folders, are not sent anywhere.
+
+The window
+The window has two lists and a status line. Tab moves between them.
+Shared folders: every folder you are in, who is in it, and how much is in it. Invitations are at the top. Press Enter on an invitation to answer it. Press Enter on a folder to go to its files.
+Files: what is in the folder. Enter opens a file or a folder. Backspace goes back up.
+Status: what Sona Share is doing.
+The Applications key, or Shift F10, opens a menu for the line you are on.
+
+Sharing a folder
+Choose the folder, then press Control Shift S. Choose the person, and whether they can change files or only look. They get an invitation, and nothing comes to their computer until they say yes.
+Press Control P to hear who is in a folder, to change what somebody may do, or to take somebody out.
+
+Inviting somebody to Sona Share
+An administrator presses Control I and gets an address and a code to send to the person. The code works once, within 14 days. The first person on a server is its administrator, and can make others administrators too.
+
+Nothing gets lost
+Deleted files can be brought back for 30 days: press Control D in the folder.
+When a file is changed, the earlier version is kept for 30 days: press Control H on the file.
+If two people change the same file at the same time, both files are kept. One of them gets the person's name and the date added to its name.
+What somebody else deletes is moved to your kept files for 30 days. Find them in the File menu, Open the kept files.
+If many files are suddenly gone from your computer, Sona Share asks you before it deletes them for everybody.
+Deleting a whole shared folder is different: the server does not keep it.
+
+Keys
+Control N: new shared folder
+Control Shift S: share this folder with somebody
+Control P: people in this folder
+Control R: recent activity
+Control D: deleted files
+Control Shift A: add files
+Control Shift N: make a folder here
+Control S: save a copy as
+Control H: earlier versions
+F2: rename
+Delete: delete
+Control E: open the Sona Share folder on this computer
+Control I: invite somebody to Sona Share
+Control T: what needs my attention
+F5: look for changes now
+F1: this guide
+Control Q: quit, and stop keeping files up to date
+
+Closing the window
+When you close the window, Sona Share goes on keeping your files up to date. Start Sona Share again to open the window. Quit stops it.
+
+Who can see your files
+Only you and the people in a folder can see its files in Sona Share. The person who runs the server keeps the files on that computer, and could read them there, as with most services of this kind. So use a server run by somebody you trust.
+Sona Share only accepts an address on the internet when it starts with https, so nobody can read along on the way. Inside a home network, http is accepted.
