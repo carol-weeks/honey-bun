@@ -3,7 +3,7 @@
 # home, and checks that it joins, shows its window and keeps files up to date.
 # Build it first (windows/build.sh). Wine is not Windows: this finds missing
 # parts and wrong paths, not everything a real Windows would.
-# Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+# Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 w=$(mktemp -d /tmp/sswin.XXXX); chmod 700 "$w"; mkdir -m700 "$w/run" "$w/home"

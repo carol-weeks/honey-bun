@@ -9,9 +9,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 assert os.environ["XDG_RUNTIME_DIR"].startswith("/tmp/"), "not private"
-os.environ["FAMILY_SHARING_PORT"] = str(20000 + os.getpid() % 20000)
+os.environ["HONEY_BUN_PORT"] = str(20000 + os.getpid() % 20000)
 import pyatspi  # noqa: E402
-from family_sharing import api, server, system  # noqa: E402
+from honey_bun import api, server, system  # noqa: E402
 
 W, PASSWORD = os.environ["W"], "purple horse battery"
 problems = []
@@ -112,20 +112,20 @@ time.sleep(1)
 
 
 def app():
-    # APP=result/bin/family-sharing tests the finished package instead.
+    # APP=result/bin/honey-bun tests the finished package instead.
     built = os.environ.get("APP")
     return subprocess.Popen([built] if built else [
-        sys.executable, os.path.join(HERE, "..", "family_sharing", "__main__.py")])
+        sys.executable, os.path.join(HERE, "..", "honey_bun", "__main__.py")])
 
 
 def first():
     """The very first start, on a new computer: set up everything by keys."""
     p = app()
-    window("Family Sharing")
+    window("Honey Bun")
     until("the welcome", lambda: has("Join with an invitation"))
     check_names()
     key("Down", "Down", "Down", "Return")
-    window("Set up Family Sharing")
+    window("Set up Honey Bun")
     check_names()
     for words in ("Carol", "carol", PASSWORD, PASSWORD):
         type_words(words)
@@ -151,7 +151,7 @@ def first():
     until("the email is ready", lambda: has("The invitation to new@example.org is ready"))
     assert spoken("xdg-email") and spoken("/i/")
     key("Return")
-    root = os.path.join(os.environ["HOME"], "Family Sharing", "My Files")
+    root = os.path.join(os.environ["HOME"], "Honey Bun", "My Files")
     until("the folder", lambda: os.path.isdir(root))
     with open(os.path.join(root, "hello.txt"), "w") as f:
         f.write("hello")
@@ -180,7 +180,7 @@ def daily():
                           "username": "carol", "start_with_computer": False,
                           "told_closing": True})
     p = app()
-    window("Family Sharing")
+    window("Honey Bun")
     until("the folders", lambda: has("My Files, only you can see it"))
     check_names()
     key("ctrl+n")
@@ -227,7 +227,7 @@ def daily():
     josh.upload(fid, "Letters/note.txt", note, 0)
     until("news said", lambda: spoken("Josh added Letters/note.txt, in Family."))
     until("on this computer", lambda: os.path.exists(os.path.join(
-        os.environ["HOME"], "Family Sharing", "Family", "Letters", "note.txt")))
+        os.environ["HOME"], "Honey Bun", "Family", "Letters", "note.txt")))
     until("in the list", lambda: has("Letters, folder, 1 file"))
     # From the folders to the files, into Letters, and open the note.
     key("Home", "Return")
@@ -291,7 +291,7 @@ def daily():
     assert p.poll() is None
     second = app()
     second.wait(10)
-    window("Family Sharing")
+    window("Honey Bun")
     key("ctrl+q")
     until("the end", lambda: p.poll() is not None)
     httpd.shutdown()
@@ -307,10 +307,10 @@ def signup():
                              code=open(httpd.store.setup_file).read(),
                              password=PASSWORD)["token"]
     p = app()
-    window("Family Sharing")
+    window("Honey Bun")
     until("the welcome", lambda: has("Sign up: ask for an account"))
     key("Down", "Return")
-    window("Sign up for Family Sharing")
+    window("Sign up for Honey Bun")
     check_names()
     for words in (address, "eve@example.org", "Eve", "eve", PASSWORD):
         type_words(words)
@@ -324,7 +324,7 @@ def signup():
     until("the welcome again", lambda: has("Sign up: ask for an account"))
     carol.post("/api/admin/sign-up", id=ask["id"], yes=True)
     key("Return")
-    window("Sign in to Family Sharing")
+    window("Sign in to Honey Bun")
     key("Tab", "Tab")          # the address and the user name are there already
     type_words(PASSWORD)
     key("Return")

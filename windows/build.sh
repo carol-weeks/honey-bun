@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Builds Family Sharing for Windows on Linux:
+# Builds Honey Bun for Windows on Linux:
 #   nix-shell windows/shell.nix --run windows/build.sh
-# Makes FamilySharing-Setup.exe and FamilySharing-Windows.zip in windows/build. The app
+# Makes HoneyBun-Setup.exe and HoneyBun-Windows.zip in windows/build. The app
 # is the same Python program as on Sona, with its own small Python for Windows.
-# Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+# Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../family_sharing/__init__.py)
+VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' ../honey_bun/__init__.py)
 PY=3.13.11
-D=build/FamilySharing
+D=build/HoneyBun
 mkdir -p cache; rm -rf build; mkdir -p "$D/python/Lib/site-packages" "$D/app"
 
 get() {   # get FILE URL SHA256: download once, check every time
@@ -24,20 +24,20 @@ for w in cache/*.whl; do unzip -qo "$w" -d "$D/python/Lib/site-packages"; done
 rm -rf "$D"/python/Lib/site-packages/wx/{demo,locale,py,tools,lib,svg,include}
 rm -f "$D"/python/Lib/site-packages/wx/{*.pyi,_stc*,_html2*,_propgrid*,_ribbon*,_glcanvas*,_media*,_richtext*,_aui*}
 
-cp -r ../family_sharing ../data "$D/app/"
+cp -r ../honey_bun ../data "$D/app/"
 find "$D/app" -name __pycache__ -prune -exec rm -r {} +
-rm -f "$D/app/data/family-sharing.desktop"
+rm -f "$D/app/data/honey-bun.desktop"
 cp ../LICENSE "$D/LICENSE.txt"
 sed 's/$/\r/' ../data/GUIDE.txt > "$D/Guide.txt"
-unzip -qj cache/nvda_controllerClient.zip x64/nvdaControllerClient.dll -d "$D/app/family_sharing"
+unzip -qj cache/nvda_controllerClient.zip x64/nvdaControllerClient.dll -d "$D/app/honey_bun"
 unzip -qp cache/nvda_controllerClient.zip license.txt > "$D/app/nvdaControllerClient-license.txt"
 
-magick -size 256x256 xc:'#6a2c91' -fill white -gravity center -pointsize 130 -annotate 0 'FS' \
+magick -size 256x256 xc:'#6a2c91' -fill white -gravity center -pointsize 130 -annotate 0 'HB' \
   -define icon:auto-resize=256,64,48,32,16 build/icon.ico
 cp build/icon.ico "$D/icon.ico"
 x86_64-w64-mingw32-windres launcher.rc -O coff -o build/launcher.res
-x86_64-w64-mingw32-gcc -O2 -Wall -municode -mwindows -static -o "$D/FamilySharing.exe" launcher.c build/launcher.res
-(cd build && zip -qr9 FamilySharing-Windows.zip FamilySharing) &
-makensis -V2 -DSRC=build/FamilySharing -DOUT=build/FamilySharing-Setup.exe -DVERSION="$VERSION" -NOCD installer.nsi
+x86_64-w64-mingw32-gcc -O2 -Wall -municode -mwindows -static -o "$D/HoneyBun.exe" launcher.c build/launcher.res
+(cd build && zip -qr9 HoneyBun-Windows.zip HoneyBun) &
+makensis -V2 -DSRC=build/HoneyBun -DOUT=build/HoneyBun-Setup.exe -DVERSION="$VERSION" -NOCD installer.nsi
 wait $!
 ls -l build/*.exe build/*.zip

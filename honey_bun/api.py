@@ -1,6 +1,6 @@
-"""Talks to a Family Sharing server.
+"""Talks to a Honey Bun server.
 
-Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 """
 import hashlib
 import http.client
@@ -45,7 +45,7 @@ def tidy_address(address):
     """The address as the app uses it. Raises ValueError with a reason."""
     address = address.strip().rstrip("/")
     if not address:
-        raise ValueError("Please type the address of the Family Sharing server.")
+        raise ValueError("Please type the address of the Honey Bun server.")
     if "://" not in address:
         host = urlsplit("//" + address).hostname or ""
         address = ("http://" if private_host(host) else "https://") + address
@@ -110,7 +110,7 @@ class Client:
             if isinstance(e, ssl.SSLCertVerificationError):
                 raise Offline("The server could not prove who it is, so nothing "
                               "was sent.") from e
-            raise Offline("The Family Sharing server did not answer.") from e
+            raise Offline("The Honey Bun server did not answer.") from e
         finally:
             if conn:
                 conn.close()
@@ -119,7 +119,7 @@ class Client:
             if not isinstance(data, dict):
                 raise ValueError
         except ValueError:
-            raise Offline("There is no Family Sharing server at that address.") from None
+            raise Offline("There is no Honey Bun server at that address.") from None
         if r.status != 200:
             raise Refused(r.status, str(data.get("error", "The server said no.")),
                           str(data.get("code", "")))
@@ -138,8 +138,8 @@ class Client:
 
     def hello(self):
         data = self.get("/api/hello", timeout=15)
-        if data.get("app") != "family-sharing":
-            raise Offline("There is no Family Sharing server at that address.")
+        if data.get("app") != "honey-bun":
+            raise Offline("There is no Honey Bun server at that address.")
         return data
 
     def upload(self, fid, path, local, base, sha=None):

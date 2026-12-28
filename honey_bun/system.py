@@ -1,7 +1,7 @@
 """What differs between Sona and Windows: folders, speech, sounds, opening
 files, and starting with the computer.
 
-Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
+Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later.
 """
 import ctypes
 import json
@@ -17,7 +17,7 @@ from . import api
 WINDOWS = sys.platform == "win32"
 HERE = os.path.dirname(os.path.realpath(__file__))
 SHARED = os.path.join(HERE, "..", "data")
-SERVER_PORT = int(os.environ.get("FAMILY_SHARING_PORT", 8490))
+SERVER_PORT = int(os.environ.get("HONEY_BUN_PORT", 8490))
 # Kinds of files that can run something when they are opened.
 PROGRAMS = {".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".ps1", ".vbs", ".js",
             ".jse", ".wsf", ".hta", ".lnk", ".url", ".reg", ".jar", ".desktop",
@@ -29,13 +29,13 @@ def folder(kind):
     if WINDOWS:
         path = os.path.join(os.environ.get("LOCALAPPDATA")
                             or os.path.expanduser("~\\AppData\\Local"),
-                            "Family Sharing Data")
+                            "Honey Bun Data")
     elif kind == "config":
         path = os.path.join(os.environ.get("XDG_CONFIG_HOME")
-                            or os.path.expanduser("~/.config"), "family-sharing")
+                            or os.path.expanduser("~/.config"), "honey-bun")
     else:
         path = os.path.join(os.environ.get("XDG_DATA_HOME")
-                            or os.path.expanduser("~/.local/share"), "family-sharing")
+                            or os.path.expanduser("~/.local/share"), "honey-bun")
     os.makedirs(path, mode=0o700, exist_ok=True)
     return path
 
@@ -59,7 +59,7 @@ def save_settings(data):
 
 
 class OnlyOne:
-    """One Family Sharing at a time. A second one asks the first to show itself."""
+    """One Honey Bun at a time. A second one asks the first to show itself."""
 
     def __init__(self):
         self.ask = os.path.join(folder("data"), "show-the-window")
@@ -158,11 +158,11 @@ def is_program(name):
 def command():
     """How to start this app again."""
     if WINDOWS:
-        exe = os.path.normpath(os.path.join(HERE, "..", "..", "FamilySharing.exe"))
-        return [exe] if os.path.exists(exe) else [sys.executable, "-m", "family_sharing"]
-    found = shutil.which("family-sharing")
+        exe = os.path.normpath(os.path.join(HERE, "..", "..", "HoneyBun.exe"))
+        return [exe] if os.path.exists(exe) else [sys.executable, "-m", "honey_bun"]
+    found = shutil.which("honey-bun")
     return [found if found and "/nix/store" not in found else
-            os.environ.get("FAMILY_SHARING_COMMAND") or found or "family-sharing"]
+            os.environ.get("HONEY_BUN_COMMAND") or found or "honey-bun"]
 
 
 def start_with_computer(on):
@@ -171,22 +171,22 @@ def start_with_computer(on):
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows"
                               r"\CurrentVersion\Run") as k:
             if on:
-                winreg.SetValueEx(k, "Family Sharing", 0, winreg.REG_SZ,
+                winreg.SetValueEx(k, "Honey Bun", 0, winreg.REG_SZ,
                                   subprocess.list2cmdline(command())
                                   + " --background")
             else:
                 try:
-                    winreg.DeleteValue(k, "Family Sharing")
+                    winreg.DeleteValue(k, "Honey Bun")
                 except OSError:
                     pass
         return
     path = os.path.join(os.environ.get("XDG_CONFIG_HOME")
                         or os.path.expanduser("~/.config"), "autostart",
-                        "family-sharing.desktop")
+                        "honey-bun.desktop")
     if on:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
-            f.write("[Desktop Entry]\nType=Application\nName=Family Sharing\n"
+            f.write("[Desktop Entry]\nType=Application\nName=Honey Bun\n"
                     f'Exec="{command()[0]}" --background\nTerminal=false\n')
     elif os.path.exists(path):
         os.unlink(path)

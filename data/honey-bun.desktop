@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Family Sharing
+Name=Honey Bun
 Comment=Shared folders for Sona people
-Exec=family-sharing
+Exec=honey-bun
 Icon=folder-publicshare
 Terminal=false
 Categories=Network;FileTransfer;

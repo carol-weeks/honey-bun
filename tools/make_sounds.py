@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Make Family Sharing's sounds: soft original chimes, 24-bit, 48,000 Hz,
+"""Make Honey Bun's sounds: soft original chimes, 24-bit, 48,000 Hz,
 stereo WAV. Run: python3 tools/make_sounds.py
 
-Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0.
+Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0.
 """
 import math
 import os

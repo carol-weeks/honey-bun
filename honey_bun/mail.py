@@ -1,7 +1,7 @@
 """Invitations by email: the words, sending them, and the pages where people
 answer.
 
-Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 AGPL-3.0-or-later.
 """
 import html
@@ -12,7 +12,7 @@ import ssl
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
-APP = "https://github.com/sona-groop/family-sharing/releases/latest"
+APP = "https://github.com/sona-groop/honey-bun/releases/latest"
 MAY = {"edit": "You can look at the files and change them.",
        "view": "You can look at the files."}
 ADDRESS = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]{1,63}"
@@ -32,12 +32,12 @@ def invitation(inviter, folder, role, server, code, days):
     link = f"{server.rstrip('/')}/i/{code}"
     what = f"the folder {folder}" if folder else "files"
     subject = (f"{inviter} wants to share {what} with you" if folder else
-               f"{inviter} invites you to Family Sharing")
-    words = (f"Hello,\n\n{inviter} wants to share {what} with you in Family Sharing."
+               f"{inviter} invites you to Honey Bun")
+    words = (f"Hello,\n\n{inviter} wants to share {what} with you in Honey Bun."
              + (f" {MAY[role]}" if folder else "")
              + f"\n\nTo accept or say no, open this link:\n{link}\n\n"
              f"The link works once, within {days} days. It is only for you, so please "
-             "do not pass it on.\n\nFamily Sharing keeps shared folders for Sona "
+             "do not pass it on.\n\nHoney Bun keeps shared folders for Sona "
              "people, on Sona and on Windows. If you did not expect this, you can "
              "ignore it.\n")
     return subject, words, link
@@ -47,7 +47,7 @@ def send(settings, to, subject, words, link="", button=""):
     """Sends one email. Raises OSError or smtplib.SMTPException."""
     m = EmailMessage()
     m["Subject"] = " ".join(subject.split())
-    m["From"] = formataddr(("Family Sharing", settings["sender"]))
+    m["From"] = formataddr(("Honey Bun", settings["sender"]))
     m["To"] = to
     m["Date"] = formatdate()
     m["Message-ID"] = make_msgid(domain=settings["sender"].split("@")[1])
@@ -118,7 +118,7 @@ def answer_page(inviter, folder, role, account, may_join, given, problem=""):
     who = html.escape(inviter)
     what = (f"<p>{who} wants to share the folder <strong>{html.escape(folder)}</strong> "
             f"with you. {MAY[role]}</p>" if folder else
-            f"<p>{who} invites you to Family Sharing.</p>")
+            f"<p>{who} invites you to Honey Bun.</p>")
     no = ('<h2>No, thanks</h2><form method="post"><button class="no" name="do" '
           'value="no">Say no</button></form>')
     if account:
@@ -137,7 +137,7 @@ def answer_page(inviter, folder, role, account, may_join, given, problem=""):
            + field("again", "The password again", kind="password", auto="new-password")
            + '<button name="do" value="join">Accept and make my account</button></form>'
            if may_join else "<p>Only people who already have an account can accept this. "
-           "Ask the person who runs Family Sharing for an account.</p>")
+           "Ask the person who runs Honey Bun for an account.</p>")
     old = ('<h2>I have an account already</h2><form method="post">'
            + field("username", "User name", given.get("username", "")
                    if given.get("do") == "sign-in" else "", auto="username",
@@ -151,22 +151,22 @@ def answer_page(inviter, folder, role, account, may_join, given, problem=""):
 
 def done_page(folder, server, username):
     what = (f"<p>The folder {html.escape(folder)} is shared with you now.</p>"
-            if folder else "<p>You are a member of Family Sharing now.</p>")
+            if folder else "<p>You are a member of Honey Bun now.</p>")
     return page("You accepted", what + "<h2>To see the files</h2><ol><li>Get the Family "
-                f'Sharing app: <a href="{APP}">Family Sharing for Sona and Windows</a>. '
+                f'Sharing app: <a href="{APP}">Honey Bun for Sona and Windows</a>. '
                 "If you have it already, the folder comes by itself.</li><li>Choose Sign "
                 f"in.</li><li>Address of the server: {html.escape(server)}</li><li>User "
                 f"name: {html.escape(username)}</li></ol>")
 
 
 def sign_up_page(given, problem=""):
-    return page("Sign up for Family Sharing", "<p>Family Sharing keeps shared folders for "
+    return page("Sign up for Honey Bun", "<p>Honey Bun keeps shared folders for "
                 "Sona people. When you sign up, the person who runs it is asked to let "
                 "you in. After that you can sign in with the app.</p><form method=\"post\">"
                 + field("name", "Your name, as others see it", given.get("name", ""),
                         auto="name")
                 + field("email", "Your email address", given.get("email", ""), "email",
-                        "email", "Only the person who runs Family Sharing sees it.")
+                        "email", "Only the person who runs Honey Bun sees it.")
                 + field("username", "Choose a user name", given.get("username", ""),
                         auto="username", about="3 to 30 letters or numbers, with no "
                         "spaces.")
@@ -178,7 +178,7 @@ def sign_up_page(given, problem=""):
                 + "<button>Sign up</button></form>", problem)
 
 
-HOME = page("Family Sharing", "<p>Shared folders for Sona people, on Sona and on Windows."
+HOME = page("Honey Bun", "<p>Shared folders for Sona people, on Sona and on Windows."
             '</p><ul><li><a href="signup">Sign up for an account</a></li>'
-            f'<li><a href="{APP}">Get the Family Sharing app</a></li></ul>'
+            f'<li><a href="{APP}">Get the Honey Bun app</a></li></ul>'
             "<p>If you have an account, sign in with the app.</p>")

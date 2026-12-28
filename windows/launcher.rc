@@ -6,8 +6,8 @@ BEGIN
  BEGIN
   BLOCK "040904b0"
   BEGIN
-   VALUE "FileDescription", "Family Sharing"
-   VALUE "ProductName", "Family Sharing"
+   VALUE "FileDescription", "Honey Bun"
+   VALUE "ProductName", "Honey Bun"
    VALUE "LegalCopyright", "Copyright (C) 2026 Carol and Josh (jhdrummer3)"
   END
  END

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The Family Sharing server: it keeps the files and says who may see them.
+"""The Honey Bun server: it keeps the files and says who may see them.
 
-Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 License: GNU Affero General Public License, version 3 or later.
 
 Python's own web server and SQLite, no other libraries. People can only join
 with an invite code from an administrator, and there are no public links: a
 file can be read only by the people in its folder.
 
-Run:  family-sharing-server --port 8490 --data FOLDER
+Run:  honey-bun-server --port 8490 --data FOLDER
 The first account needs the setup code, which is in FOLDER/setup-code.txt.
 """
 import argparse
@@ -29,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-from family_sharing import VERSION, api, mail, names  # noqa: E402
+from honey_bun import VERSION, api, mail, names  # noqa: E402
 
 GB = 1000 ** 3
 KEEP_DAYS = 30          # deleted files and earlier versions
@@ -151,7 +151,7 @@ class Store:
         self.changed = threading.Condition(self.lock)
         self.stopping = False
         self.tries = {}
-        self.db = sqlite3.connect(os.path.join(folder, "family-sharing.db"),
+        self.db = sqlite3.connect(os.path.join(folder, "honey-bun.db"),
                                   check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -527,7 +527,7 @@ def route(method, pattern, signed_in=True):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "FamilySharing"
+    server_version = "HoneyBun"
     sys_version = ""
     timeout = 90
     store = None
@@ -572,8 +572,8 @@ class Handler(BaseHTTPRequestHandler):
                     if answer is not None:
                         self.send_json(200, answer)
                     return
-            raise ApiError(404, "There is nothing here. This is a Family Sharing "
-                                "server. Use the Family Sharing app to sign in.")
+            raise ApiError(404, "There is nothing here. This is a Honey Bun "
+                                "server. Use the Honey Bun app to sign in.")
         except ApiError as e:
             self.send_json(e.status, {"error": e.message, "code": e.code})
         except names.BadName as e:
@@ -699,7 +699,7 @@ class Handler(BaseHTTPRequestHandler):
 def hello(h):
     with h.store.lock:
         fresh = h.store.one("SELECT 1 FROM users") is None
-    return {"app": "family-sharing", "version": VERSION, "new": fresh}
+    return {"app": "honey-bun", "version": VERSION, "new": fresh}
 
 
 @route("POST", "/api/join", signed_in=False)
@@ -729,7 +729,7 @@ def join_with(h, b):
         if not good:
             s.failed(who)
             raise ApiError(403, "That code is not right, or it was used already. "
-                                "Ask the person who runs Family Sharing for a new one.")
+                                "Ask the person who runs Honey Bun for a new one.")
         uid = s.add_user(username, name, password, first)
         if not first:
             s.use_invite(good, uid)
@@ -750,7 +750,7 @@ def ask_for_account(h, b):
         s.slow_down(who, most=5, seconds=3600)
         if not s.one("SELECT 1 FROM users") or not s.settings().get("sign_up", True):
             raise ApiError(403, "Nobody can sign up here right now. Ask the person who "
-                                "runs Family Sharing for an invitation.")
+                                "runs Honey Bun for an invitation.")
         if s.one("SELECT COUNT(*) FROM signups")[0] >= 200:
             raise ApiError(429, "Too many people are waiting. Please try again later.")
         s.db.execute("INSERT INTO signups (username,name,email,pw_hash,pw_salt,created) "
@@ -785,9 +785,9 @@ def sign_up_answer(h):
         ask_for_account(h, b)
     except ApiError as e:
         return h.send_page(mail.sign_up_page(b, e.message), e.status)
-    h.send_page(mail.page("You signed up", "<p>The person who runs Family Sharing is asked "
+    h.send_page(mail.page("You signed up", "<p>The person who runs Honey Bun is asked "
                           "to let you in. After that, sign in with the app.</p><p>"
-                          f'<a href="{mail.APP}">Get the Family Sharing app</a></p>'))
+                          f'<a href="{mail.APP}">Get the Honey Bun app</a></p>'))
 
 
 @route("POST", "/api/admin/sign-up")
@@ -809,11 +809,11 @@ def answer_sign_up(h):
     if not settings.get("host"):
         return {"sent": False}
     try:
-        post_letter(settings, row["email"], "Your Family Sharing account is ready",
-                    f"Hello {row['name']},\n\nYou can sign in to Family Sharing now.\n\n"
+        post_letter(settings, row["email"], "Your Honey Bun account is ready",
+                    f"Hello {row['name']},\n\nYou can sign in to Honey Bun now.\n\n"
                     f"Address of the server: {settings['public']}\nUser name: "
                     f"{row['username']}\n\nGet the app here:\n{mail.APP}\n", mail.APP,
-                    "Family Sharing for Sona and Windows")
+                    "Honey Bun for Sona and Windows")
     except ApiError:
         return {"sent": False}
     return {"sent": True}
@@ -910,7 +910,7 @@ def people(h):
 # ---------- administrators ----------
 def admin_only(h):
     if not h.user["is_admin"]:
-        raise ApiError(403, "Only an administrator of Family Sharing can do that.")
+        raise ApiError(403, "Only an administrator of Honey Bun can do that.")
 
 
 def last_admin_stays(s, uid):
@@ -934,7 +934,7 @@ def post_letter(settings, to, subject, words, link, button):
     except (OSError, smtplib.SMTPException, ValueError) as e:
         sys.stderr.write(f"An email was not sent: {type(e).__name__}\n")
         raise ApiError(502, "The server could not send the email. The person who runs "
-                            "Family Sharing should look at the email settings.",
+                            "Honey Bun should look at the email settings.",
                        "mail") from None
 
 
@@ -955,7 +955,7 @@ def count_letters(h):
 
 @route("POST", "/api/email-invites")
 def email_invite(h):
-    """Invites an email address, into a folder or only to Family Sharing. When
+    """Invites an email address, into a folder or only to Honey Bun. When
     the server has no email account, the answer has the code, and the app
     puts it into an email in the person's own mail program."""
     b, s, uid = h.body(), h.store, h.user["id"]
@@ -1046,8 +1046,8 @@ def set_settings(h):
         data.update(host=host, port=port, user=user, password=password,
                     sender=email_field({"email": b.get("sender")}), public=public)
         count_letters(h)
-        post_letter(data, data["sender"], "Family Sharing can send email",
-                    "This is a test. Invitations to Family Sharing will come from this "
+        post_letter(data, data["sender"], "Honey Bun can send email",
+                    "This is a test. Invitations to Honey Bun will come from this "
                     "address.\n", "", "")
     with s.lock:
         s.save_settings(data)
@@ -1070,7 +1070,7 @@ def my_email(h):
                      (digest(tidy_code(code)), h.user["id"], to, time.time()))
     link = f"{settings['public']}/e/{code}"
     post_letter(settings, to, "Is this your email address?",
-                f"Hello,\n\nThe Family Sharing account {h.user['username']} wants to use "
+                f"Hello,\n\nThe Honey Bun account {h.user['username']} wants to use "
                 f"this email address. If that is you, open this link:\n{link}\n\nIf it "
                 "is not you, do nothing.\n", link, "Yes, this is my address")
     return {}
@@ -1193,7 +1193,7 @@ def email_answer(h, code):
     if not row:
         return gone(h)
     h.send_page(mail.page("Thank you", "<p>Invitations to this address go to your "
-                          "Family Sharing account now.</p>"))
+                          "Honey Bun account now.</p>"))
 
 
 @route("POST", "/api/admin/person")
@@ -1622,7 +1622,7 @@ class Server(ThreadingHTTPServer):
 
 def make_server(host, port, folder, behind_proxy=False, quiet=True, **limits):
     store = Store(folder, **limits)
-    handler = type("FamilySharingHandler", (Handler,),
+    handler = type("HoneyBunHandler", (Handler,),
                    {"store": store, "behind_proxy": behind_proxy, "quiet": quiet})
     httpd = Server((host, port), handler)
     httpd.store = store
@@ -1630,13 +1630,13 @@ def make_server(host, port, folder, behind_proxy=False, quiet=True, **limits):
 
 
 def main():
-    p = argparse.ArgumentParser(description="The Family Sharing server")
+    p = argparse.ArgumentParser(description="The Honey Bun server")
     p.add_argument("--host", default="127.0.0.1",
                    help="use 0.0.0.0 so that other computers can reach it")
     p.add_argument("--port", type=int, default=8490)
     p.add_argument("--data", default=os.path.join(
         os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
-        "family-sharing-server"))
+        "honey-bun-server"))
     p.add_argument("--space-gb", type=float, default=10,
                    help="space for each new person")
     p.add_argument("--max-file-gb", type=float, default=20)
@@ -1672,7 +1672,7 @@ def main():
     threading.Thread(target=chores, daemon=True).start()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    print(f"Family Sharing server {VERSION} at http://{a.host}:{a.port}/", flush=True)
+    print(f"Honey Bun server {VERSION} at http://{a.host}:{a.port}/", flush=True)
     if os.path.exists(httpd.store.setup_file):
         print(f"The code for the first account is in {httpd.store.setup_file}",
               flush=True)

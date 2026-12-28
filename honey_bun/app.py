@@ -1,6 +1,6 @@
-"""The Family Sharing window, for Sona and for Windows.
+"""The Honey Bun window, for Sona and for Windows.
 
-Family Sharing. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+Honey Bun. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 License: GNU Affero General Public License, version 3 or later.
 
 Only ordinary system controls are used, and every one has a name, so Linda,
@@ -189,7 +189,7 @@ class ListWindow(wx.Dialog):
 
 class Window(wx.Frame):
     def __init__(self, only_one, background):
-        super().__init__(None, title="Family Sharing", size=(900, 640))
+        super().__init__(None, title="Honey Bun", size=(900, 640))
         self.only_one = only_one
         self.settings = system.load_settings()
         self.client = self.sync = None
@@ -255,15 +255,15 @@ class Window(wx.Frame):
         bar, self.more_items = wx.MenuBar(), []
         for title, items in (
                 ("&File", [*self.file_items, None,
-                           ("O&pen the Family Sharing folder on this computer\tCtrl+E",
+                           ("O&pen the Honey Bun folder on this computer\tCtrl+E",
                             self.open_root),
                            ("Open the kept fi&les", self.open_kept), None,
                            ("&Quit, and stop keeping files up to date\tCtrl+Q",
                             self.quit)]),
                 ("&Sharing", self.sharing_items),
                 ("&Account", [
-                    ("&Invite somebody to Family Sharing by email\tCtrl+I", self.invite),
-                    ("&People on Family Sharing", self.people_all),
+                    ("&Invite somebody to Honey Bun by email\tCtrl+I", self.invite),
+                    ("&People on Honey Bun", self.people_all),
                     ("Email and sign up se&ttings of the server", self.email_settings), None,
                     ("My &email address", self.my_email),
                     ("My &space", self.my_space),
@@ -274,9 +274,9 @@ class Window(wx.Frame):
                     ("&Look for changes now\tF5", self.look_now),
                     ("What needs my &attention\tCtrl+T", self.show_problems),
                     ("&Settings", self.change_settings),
-                    ("The Family Sharing se&rver on this computer", self.home_server)]),
+                    ("The Honey Bun se&rver on this computer", self.home_server)]),
                 ("&Help", [("&Guide\tF1", self.guide),
-                           ("&About Family Sharing", self.about)])):
+                           ("&About Honey Bun", self.about)])):
             bar.Append(self.menu(items), title)
             self.more_items.append(items)
         self.SetMenuBar(bar)
@@ -342,10 +342,10 @@ class Window(wx.Frame):
             return
         if not self.settings.get("told_closing"):
             self.set(told_closing=True)
-            wx.MessageBox("Family Sharing keeps your files up to date while its window is "
-                          "closed. Start Family Sharing again to open the window. To stop "
+            wx.MessageBox("Honey Bun keeps your files up to date while its window is "
+                          "closed. Start Honey Bun again to open the window. To stop "
                           "it, choose Quit in the File menu, or press Control Q.",
-                          "Family Sharing", wx.OK, self)
+                          "Honey Bun", wx.OK, self)
         self.Hide()
 
     def quit(self):
@@ -373,11 +373,11 @@ class Window(wx.Frame):
         if sound and self.settings.get("sounds", True):
             system.play(sound)
 
-    def message(self, words, title="Family Sharing", icon=wx.ICON_INFORMATION):
+    def message(self, words, title="Honey Bun", icon=wx.ICON_INFORMATION):
         wx.MessageBox(words, title, wx.OK | icon, self)
 
     def sure(self, question, yes, no="Cancel"):
-        with wx.MessageDialog(self, question, "Family Sharing", wx.YES_NO | wx.NO_DEFAULT
+        with wx.MessageDialog(self, question, "Honey Bun", wx.YES_NO | wx.NO_DEFAULT
                               | wx.ICON_QUESTION) as d:
             d.SetYesNoLabels("&" + yes, "&" + no)
             return d.ShowModal() == wx.ID_YES
@@ -436,10 +436,10 @@ class Window(wx.Frame):
         self.do(work, lambda _: self.signed_in(), "Connecting.")
 
     def welcome(self):
-        v = Form(self, "Welcome to Family Sharing", [("choice", "&What would you like to do", [
+        v = Form(self, "Welcome to Honey Bun", [("choice", "&What would you like to do", [
             "Sign in", "Sign up: ask for an account",
             "Join with an invitation from an email",
-            "Set up Family Sharing on this computer, to keep the files here"], 0)]).ask()
+            "Set up Honey Bun on this computer, to keep the files here"], 0)]).ask()
         if not v:
             self.status.SetValue("You are not signed in. To sign in, press F5.")
             return
@@ -448,7 +448,7 @@ class Window(wx.Frame):
 
     def ask_sign_in(self, start=None):
         start = start or {}
-        v = Form(self, "Sign in to Family Sharing", [
+        v = Form(self, "Sign in to Honey Bun", [
             ("address", "Address of the &server", "text",
              start.get("address", self.settings.get("address", ""))),
             ("username", "&User name", "text",
@@ -490,12 +490,12 @@ class Window(wx.Frame):
             except ValueError as e:
                 return str(e)
             return self.check_account(v)
-        v = Form(self, "Sign up for Family Sharing", [
+        v = Form(self, "Sign up for Honey Bun", [
             ("address", "Address of the &server", "text",
              start.get("address", self.settings.get("address", ""))),
             ("email", "Your &email address", "text", start.get("email", "")),
             *self.account_fields(start)],
-            "The person who runs Family Sharing is asked to let you in. After that you "
+            "The person who runs Honey Bun is asked to let you in. After that you "
             "can sign in.", "Sign up", check).ask()
         if not v:
             return self.welcome()
@@ -510,8 +510,8 @@ class Window(wx.Frame):
         def then(address):
             self.set(address=address, username=v["username"].strip().lower())
             self.tell("You signed up.", "done")
-            self.message("You signed up. The person who runs Family Sharing is asked to "
-                         "let you in. After that, start Family Sharing and choose Sign "
+            self.message("You signed up. The person who runs Honey Bun is asked to "
+                         "let you in. After that, start Honey Bun and choose Sign "
                          "in.")
             self.welcome()
         self.do(work, then, "Signing up.", lambda: self.ask_sign_up(v))
@@ -539,10 +539,10 @@ class Window(wx.Frame):
 
     def ask_join(self, start=None):
         start = start or {}
-        v = Form(self, "Join Family Sharing", [
+        v = Form(self, "Join Honey Bun", [
             ("link", "The &link from the email", "text", start.get("link", "")),
             *self.account_fields(start)],
-            "Family Sharing is only for people with an invitation. Copy the link from the "
+            "Honey Bun is only for people with an invitation. Copy the link from the "
             "email into the first box. If you already accepted on the web page, choose "
             "Cancel, and then Sign in.", "Join", self.check_account).ask()
         if not v:
@@ -567,7 +567,7 @@ class Window(wx.Frame):
 
     def ask_setup(self, start=None):
         start = start or {}
-        v = Form(self, "Set up Family Sharing on this computer", [
+        v = Form(self, "Set up Honey Bun on this computer", [
             *self.account_fields(start),
             ("reach", "&Who can connect", ["Only this computer",
                                            "Other computers in my home network too"],
@@ -583,7 +583,7 @@ class Window(wx.Frame):
                 raise OSError(0, "The server did not start")
             code = system.setup_code()
             if not code:
-                raise ValueError("Family Sharing is set up on this computer already. "
+                raise ValueError("Honey Bun is set up on this computer already. "
                                  "Please choose Sign in, with the address "
                                  f"localhost:{system.SERVER_PORT}.")
             c = self.join(f"localhost:{system.SERVER_PORT}", code, v)
@@ -595,7 +595,7 @@ class Window(wx.Frame):
         self.settings.update(address=client.address, token=client.token)
         if "start_with_computer" not in self.settings:
             self.settings["start_with_computer"] = self.sure(
-                "Should Family Sharing start by itself when you turn on the computer, so "
+                "Should Honey Bun start by itself when you turn on the computer, so "
                 "that your files are always up to date?", "Yes, start by itself", "No")
             system.start_with_computer(self.settings["start_with_computer"])
         system.save_settings(self.settings)
@@ -614,7 +614,7 @@ class Window(wx.Frame):
             self.set(username=me["username"], name=me["name"])
             self.start_sync()
             if new:
-                self.message(f"Welcome, {me['name']}. Your folder is called Family Sharing, "
+                self.message(f"Welcome, {me['name']}. Your folder is called Honey Bun, "
                              "and it is in your home folder. What you put in the "
                              "folders inside it is kept up to date by itself. Nobody "
                              "else can see a folder until you share it. For help, "
@@ -633,7 +633,7 @@ class Window(wx.Frame):
         os.makedirs(data, mode=0o700, exist_ok=True)
         self.sync = sync.Sync(
             self.client, s.get("root") or os.path.expanduser(
-                os.path.join("~", "Family Sharing")),
+                os.path.join("~", "Honey Bun")),
             data, s.get("name", "me"),
             lambda words, busy: wx.CallAfter(self.on_status, words, busy),
             lambda items: wx.CallAfter(self.on_news, items))
@@ -659,7 +659,7 @@ class Window(wx.Frame):
 
     def sign_out(self):
         if not self.client or not self.sure(
-                "Sign out? The files in your Family Sharing folder stay on this computer, "
+                "Sign out? The files in your Honey Bun folder stay on this computer, "
                 "but are not kept up to date.", "Sign out"):
             return
         client = self.client
@@ -894,7 +894,7 @@ class Window(wx.Frame):
         if path:
             return self.do(lambda: system.open_path(path), None, f"Opening {name}.")
         fid, client = self.open_id, self.client
-        folder = tempfile.mkdtemp(prefix="family-sharing-")
+        folder = tempfile.mkdtemp(prefix="honey-bun-")
         self.opened.append(folder)
 
         def work():
@@ -960,7 +960,7 @@ class Window(wx.Frame):
         r = self.chosen_file()
         if not r or r["kind"] == "dir":
             return r and self.message("Please choose one file. Whole folders are in the "
-                                      "Family Sharing folder on this computer.")
+                                      "Honey Bun folder on this computer.")
         name = r["path"].split("/")[-1]
         with wx.FileDialog(self, "Save a copy", defaultFile=name,
                            style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as d:
@@ -1146,7 +1146,7 @@ class Window(wx.Frame):
                              "server is not on the internet.")
         return address, ("The link does not work on other computers yet, because the "
                          "server lets in only this computer. You can change that in the "
-                         "Tools menu, The Family Sharing server on this computer.")
+                         "Tools menu, The Honey Bun server on this computer.")
 
     def invite_by_email(self, to, f=None, role=None):
         client, more = self.client, {}
@@ -1299,7 +1299,7 @@ class Window(wx.Frame):
             except ValueError as e:
                 return str(e)
             return None
-        v = Form(self, "Invite somebody to Family Sharing", [
+        v = Form(self, "Invite somebody to Honey Bun", [
             ("email", "&Email address", "text", "")],
             "They get an email with a link to accept.", "Invite", check).ask()
         if v:
@@ -1331,7 +1331,7 @@ class Window(wx.Frame):
                 ("password", "&Password of the email account", "password", ""),
                 ("sender", "&Email address the invitations come from", "text",
                  s.get("sender", "")),
-                ("public", "&Address of Family Sharing, for the links", "text",
+                ("public", "&Address of Honey Bun, for the links", "text",
                  s.get("public") or self.reachable()[0]),
                 ("members_invite", "Everybody may &bring in new people by sharing a "
                  "folder", "check", s.get("members_invite", True)),
@@ -1389,7 +1389,7 @@ class Window(wx.Frame):
                     act("admin", "{name} is an administrator now.",
                         "Make {name} an administrator, who can invite and remove "
                         "people?")(i)
-            ListWindow(self, "People on Family Sharing", "&People", [
+            ListWindow(self, "People on Honey Bun", "&People", [
                 f"{p['name']}, user name {p['username']}"
                 + (", you" if p["you"] else "")
                 + (", administrator" if p["admin"] else "") for p in people],
@@ -1399,7 +1399,7 @@ class Window(wx.Frame):
                  ("Change the &space", space),
                  ("&Administrator, yes or no", admin),
                  ("&Remove", act(
-                     "remove", "{name} is removed.", "Remove {name} from Family Sharing? "
+                     "remove", "{name} is removed.", "Remove {name} from Honey Bun? "
                      "The folders they own are deleted for everybody."))]
                 if self.me.get("admin") else []).show()
         self.do(lambda: client.get("/api/people"), then)
@@ -1480,7 +1480,7 @@ class Window(wx.Frame):
     def home_server(self):
         mode = self.settings.get("home_server")
         if not mode:
-            return self.message("The Family Sharing server does not run on this computer. "
+            return self.message("The Honey Bun server does not run on this computer. "
                                 "Your files are kept on the server at "
                                 f"{self.settings.get('address', 'another place')}.")
         v = Form(self, "The server on this computer", [
@@ -1502,7 +1502,7 @@ class Window(wx.Frame):
 
         def then(_):
             self.set(home_server=("here", "everywhere", "here")[v["reach"]])
-            self.tell("The server is stopped. It starts again with Family Sharing."
+            self.tell("The server is stopped. It starts again with Honey Bun."
                       if v["reach"] == 2 else "The server is running.", "done")
             self.look_now(quiet=True)
         self.do(work, then, "Working on the server.")
@@ -1513,7 +1513,7 @@ class Window(wx.Frame):
                 words = f.read()
         except OSError:
             words = "The guide is missing."
-        with wx.Dialog(self, title="Family Sharing guide",
+        with wx.Dialog(self, title="Honey Bun guide",
                        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) as d:
             s = wx.BoxSizer(wx.VERTICAL)
             s.Add(wx.StaticText(d, label="&Guide"), 0, wx.ALL, 8)
@@ -1528,11 +1528,11 @@ class Window(wx.Frame):
             d.ShowModal()
 
     def about(self):
-        self.message(f"Family Sharing {VERSION}. Shared folders for Sona people, on Sona and "
+        self.message(f"Honey Bun {VERSION}. Shared folders for Sona people, on Sona and "
                      "on Windows.\nCopyright 2026 Carol and Josh (jhdrummer3).\nFree "
                      "software under the GNU Affero General Public License, version 3 "
-                     "or later. The source is at github.com/sona-groop/family-sharing.",
-                     "About Family Sharing")
+                     "or later. The source is at github.com/sona-groop/honey-bun.",
+                     "About Honey Bun")
 
 
 def main():
@@ -1541,7 +1541,7 @@ def main():
         only_one.ask_to_show()
         return
     app = wx.App()
-    app.SetAppName("family-sharing")
+    app.SetAppName("honey-bun")
     window = Window(only_one, "--background" in sys.argv)
     app.SetTopWindow(window)
     app.MainLoop()
